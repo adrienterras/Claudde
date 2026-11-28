@@ -324,6 +324,13 @@ Corrigé :
 - **Lien du fichier HD** : `?fichier-hd=` ne fait plus le fichier (qui remplace le précédent) qu'ouvert
   dans le cadre de la page Gestion des commandes (`coulisse=1`, page parente).
 - Mots de passe : la règle du site est celle de Supabase (quatre familles, symboles comptés pareil).
+- **Œuvre commandée figée** (`schema.sql`, fin du fichier ; SQL à exécuter) : une fois payée, l'œuvre ne
+  change plus depuis le navigateur (déclencheur `compositions_frozen` : seuls le nom et le lien de partage
+  bougent) ; tant que la commande est en cours (payée, en préparation, expédiée), ni l'œuvre ni ses
+  fichiers ne s'effacent (règles du dossier séparées : lire, ajouter, remplacer — jamais un fichier d'œuvre
+  commandée —, effacer — pas pendant une commande en cours —, `drawing_frozen`). La suppression du compte
+  est refusée d'avance pendant une commande en cours, avec un message. La clé serveur n'est pas concernée.
+  Vérifié dans une base PostgreSQL locale (permis, refusés, livrée, autre compte, serveur).
 
 Vérifié correct : signature Stripe (HMAC, 300 s, comparaison en temps constant) et notification traitée
 une fois ; prix recalculés par le serveur ; annulation conditionnelle et idempotente ; `facture`, `commande-
@@ -335,10 +342,6 @@ en ligne ; aucun secret dans l'historique ; workflows en lecture seule, actions 
 bibliothèques récentes (jsPDF 4.2.1, supabase-js 2.117.2, tesseract.js 7.0.0 ; pdf.js 3.11 neutralisé).
 
 À décider :
-- **Œuvre commandée modifiable** : après paiement, le client peut encore modifier ou supprimer sa fiche
-  et ses fichiers (règles « own rows » / « own folder ») ; l'équipe imprimerait l'état du moment. Proposé :
-  un déclencheur qui refuse modification et suppression d'une œuvre commandée, et la même règle sur ses
-  fichiers (SQL à exécuter).
 - **Guide remboursé** : le guide PDF part dès le paiement et la commande reste annulable tant qu'elle est
   « payée » : guide gratuit après remboursement. Refuser l'annulation d'un article numérique déjà envoyé
   (avec renonciation au droit de rétractation à l'achat), ou ne rembourser que le physique.

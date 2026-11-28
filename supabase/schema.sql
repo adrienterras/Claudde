@@ -47,11 +47,8 @@ create policy "exports: own rows" on public.exports
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
   values ('drawings', 'drawings', false, 52428800, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
   on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
-drop policy if exists "drawings: own folder" on storage.objects;
-create policy "drawings: own folder" on storage.objects
-  for all to authenticated
-  using (bucket_id = 'drawings' and (storage.foldername(name))[1] = auth.uid()::text)
-  with check (bucket_id = 'drawings' and (storage.foldername(name))[1] = auth.uid()::text);
+-- (les règles du dossier de chacun — lire, ajouter, remplacer, effacer — sont en fin de fichier, avec
+-- « Œuvre commandée figée » : un fichier d'une œuvre commandée ne se remplace ni ne s'efface)
 
 -- Ancien partage des retouches de découpe (retiré le 22 octobre 2026) : plus aucun envoi anonyme.
 -- Le bucket « retouches » se vide puis se supprime depuis le tableau de bord (Storage → retouches) :
@@ -586,3 +583,87 @@ $$;
 revoke all on function public.order_log_hd(uuid, integer, integer) from public;
 revoke execute on function public.order_log_hd(uuid, integer, integer) from anon;
 grant execute on function public.order_log_hd(uuid, integer, integer) to authenticated;
+
+-- Œuvre commandée figée (28 novembre 2026). Une fois payée, l'œuvre d'une commande ne change plus depuis
+-- le navigateur : ni son contenu (dessins, composition, réglages, vignette), ni ses fichiers ; seuls son nom
+-- et son lien de partage peuvent encore changer. Tant que la commande est en cours (payée, en préparation,
+-- expédiée), l'œuvre et ses fichiers ne s'effacent pas non plus (ni le compte qui les porte) : l'équipe
+-- imprime exactement ce qui a été payé. Le serveur (clé service_role : paiement, partage) n'est pas concerné.
+create or replace function public.order_in_progress(p_comp uuid, p_user uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.orders o
+    where o.user_id = p_user and o.status in ('payee', 'en_preparation', 'expediee')
+      and o.items @> jsonb_build_array(jsonb_build_object('compId', p_comp::text)));
+$$;
+revoke all on function public.order_in_progress(uuid, uuid) from public;
+revoke execute on function public.order_in_progress(uuid, uuid) from anon, authenticated;
+
+create or replace function public.compositions_frozen()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(auth.role(), '') <> 'authenticated' or coalesce(old.meta ->> 'ordered', '') <> 'true' then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if tg_op = 'DELETE' then
+    if public.order_in_progress(old.id, old.user_id) then
+      raise exception 'œuvre commandée en cours' using errcode = 'P0001';
+    end if;
+    return old;
+  end if;
+  if new.user_id is distinct from old.user_id or new.thumb is distinct from old.thumb
+     or (new.meta - 'share' - 'workName') is distinct from (old.meta - 'share' - 'workName') then
+    raise exception 'œuvre commandée figée' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.compositions_frozen() from public;
+drop trigger if exists compositions_frozen on public.compositions;
+create trigger compositions_frozen before update or delete on public.compositions
+  for each row execute function public.compositions_frozen();
+
+-- les fichiers d'une œuvre commandée (y compris ceux d'une œuvre d'où vient l'article) : jamais remplacés,
+-- et pas effacés tant que la commande est en cours
+create or replace function public.drawing_frozen(p_name text, p_delete boolean)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.compositions c
+    where c.user_id = auth.uid() and coalesce(c.meta ->> 'ordered', '') = 'true'
+      and strpos(c.meta::text, to_jsonb(p_name)::text) > 0
+      and (not p_delete or public.order_in_progress(c.id, c.user_id)));
+$$;
+revoke all on function public.drawing_frozen(text, boolean) from public;
+revoke execute on function public.drawing_frozen(text, boolean) from anon;
+grant execute on function public.drawing_frozen(text, boolean) to authenticated;
+
+drop policy if exists "drawings: own folder" on storage.objects;
+drop policy if exists "drawings: own folder read" on storage.objects;
+drop policy if exists "drawings: own folder add" on storage.objects;
+drop policy if exists "drawings: own folder replace" on storage.objects;
+drop policy if exists "drawings: own folder remove" on storage.objects;
+create policy "drawings: own folder read" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'drawings' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "drawings: own folder add" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'drawings' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "drawings: own folder replace" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'drawings' and (storage.foldername(name))[1] = auth.uid()::text and not public.drawing_frozen(name, false))
+  with check (bucket_id = 'drawings' and (storage.foldername(name))[1] = auth.uid()::text and not public.drawing_frozen(name, false));
+create policy "drawings: own folder remove" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'drawings' and (storage.foldername(name))[1] = auth.uid()::text and not public.drawing_frozen(name, true));

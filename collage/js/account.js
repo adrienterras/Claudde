@@ -56,6 +56,8 @@
       [/User already registered/i, tr('Un compte existe déjà avec cet e-mail. Connectez-vous, ou utilisez « mot de passe oublié ».')],
       [/Password should be at least (\d+)/i, tr('Le mot de passe doit faire au moins $1 caractères.')],
       [/at least one character of each/i, tr('Le mot de passe doit contenir une minuscule, une majuscule, un chiffre et un symbole (! ? - _ . @ #…).')],
+      [/œuvre commandée en cours/i, tr('Cette œuvre fait partie d’une commande en cours : elle pourra être supprimée une fois la commande livrée.')],
+      [/œuvre commandée figée/i, tr('Une œuvre commandée ne se modifie plus : rouvrez-la, l’atelier en fait une copie.')],
       [/known to be weak|easy to guess|pwned|leaked/i, tr('Ce mot de passe figure dans des listes de mots de passe piratés : choisissez-en un autre.')],
       [/rate limit|too many requests/i, tr('Trop de tentatives : patientez une minute.')],
       [/Unable to validate email|invalid format/i, tr('Cette adresse e-mail ne semble pas valide.')],
@@ -204,6 +206,11 @@
     return files;
   }
   async function deleteAccount() {
+    // une commande en cours garde ses œuvres (voir « Œuvre commandée figée » dans schema.sql) : on le dit
+    // avant d'effacer quoi que ce soit, plutôt que de s'arrêter au milieu
+    const { data: open, error: e0 } = await client.from('orders').select('ref').eq('user_id', user.id).in('status', ['payee', 'en_preparation', 'expediee']);
+    err(e0);
+    if (open && open.length) throw new Error(tr`Une commande est en cours (${open.map((o) => o.ref).join(', ')}) : le compte pourra être supprimé une fois la commande livrée. Écrivez-nous si besoin.`);
     // Les fichiers d'abord : la base ne peut pas effacer elle-même les fichiers du stockage (bloqué
     // sur les projets Supabase récents) ; sans cela, les dessins resteraient après la suppression.
     for (const c of await cloudList()) await cloudDel(c.id);

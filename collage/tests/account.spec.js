@@ -1145,6 +1145,15 @@ test.describe('Comptes utilisateurs', () => {
     await page.locator('#auth-submit').click();
     await expect(page.locator('#acc-menu')).toBeVisible();
     await page.locator('#acc-menu').click();
+    // une commande en cours garde ses œuvres : la suppression du compte est refusée avant d'effacer quoi que ce soit
+    await page.evaluate(() => { const u = window.__fake.db.session.user; window.__fake.db.rows.push({ __table: 'orders', id: crypto.randomUUID(), user_id: u.id, ref: 'AG-261128-EN01', status: 'en_preparation', items: [] }); });
+    await page.locator('#acc-delete').click();
+    await page.locator('#acc-delete').click();
+    await expect(page.locator('#acc-status')).toContainText('Une commande est en cours (AG-261128-EN01)', { timeout: 30000 });
+    expect(await page.evaluate(() => Object.keys(window.__fake.db.users).length)).toBe(1);
+    // livrée : la suppression passe
+    await page.evaluate(() => { window.__fake.db.rows.find((r) => r.__table === 'orders' && r.ref === 'AG-261128-EN01').status = 'livree'; });
+    await page.waitForTimeout(6500); // (le bouton revient à « Supprimer mon compte »)
     await page.locator('#acc-delete').click();
     await expect(page.locator('#acc-delete')).toContainText('Confirmer');
     await page.locator('#acc-delete').click();
