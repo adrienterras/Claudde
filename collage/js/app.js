@@ -6905,8 +6905,11 @@ Réponds uniquement avec ce JSON :
     state.copyOf = false; state.copyPrint = null;
   }
   // les images encore utiles : celles de toutes les œuvres de ce navigateur et du panier
+  // (les fichiers en cours d'ajout au panier — le guide de découpe, avant que l'article soit écrit)
+  const pendingRefs = new Set();
   async function usedRefs() {
     const used = cartRefs();
+    pendingRefs.forEach((k) => used.add(k));
     (await dbAll().catch(() => [])).forEach((r) => (r.drawings || []).forEach((x) => { if (x.ref) used.add(x.ref); const k = savedRef(x); if (k) used.add(k); }));
     return used;
   }
@@ -6939,7 +6942,15 @@ Réponds uniquement avec ce JSON :
       const print = printOf(rec);
       // une copie rouverte (article du panier, œuvre commandée) ne devient une œuvre qu'au premier changement
       if (state.copyOf) {
-        if (state.copyPrint === null) { state.copyPrint = print; return; }
+        if (state.copyPrint === null) {
+          state.copyPrint = print;
+          // (gardée ici comme l'œuvre en cours, pour être proposée au retour ; elle n'entre pas dans Mes œuvres)
+          const before = await dbGet(DRAFT_ID).catch(() => null);
+          if (epoch !== draftEpoch || !state.copyOf) return;
+          if (before && !before.copy && before.drawings && before.drawings.length) await dbPut(Object.assign({}, before, { id: before.workId || newWorkId(), work: true }));
+          await dbPut(Object.assign(rec, { id: DRAFT_ID, copy: true, workId: null, workName: state.workName, print, device: phone() ? 'phone' : 'computer' }));
+          return;
+        }
         if (print === state.copyPrint) return;
         setWork(null, state.workName);
       }
@@ -6950,7 +6961,7 @@ Réponds uniquement avec ce JSON :
       if (changed) { state.workPrint = print; state.workDate = rec.date; } else rec.date = state.workDate || rec.date;
       // la place du brouillon est prise par une autre œuvre : celle d'avant est rangée, pas effacée
       const prev = await dbGet(DRAFT_ID).catch(() => null);
-      const moved = !!(prev && prev.workId !== rec.workId);
+      const moved = !!(prev && !prev.copy && prev.workId !== rec.workId);
       if (moved && prev.drawings && prev.drawings.length) await dbPut(Object.assign({}, prev, { id: prev.workId || newWorkId(), work: true }));
       if (changed || !prev || moved) await dbPut(rec);
       // la copie rangée de cette même œuvre ne sert plus : elle est le brouillon
@@ -6973,7 +6984,8 @@ Réponds uniquement avec ce JSON :
     while (draftBusy) await wait(100);
     if (state.comp && state.drawings.length && !onlySamples() && !state.copyOf) await saveDraft();
     const rec = await dbGet(DRAFT_ID).catch(() => null);
-    if (rec && rec.drawings && rec.drawings.length) {
+    if (rec && rec.copy) await dbDel(DRAFT_ID); // (une copie intacte : l'original est déjà dans Mes œuvres)
+    else if (rec && rec.drawings && rec.drawings.length) {
       await dbPut(Object.assign({}, rec, { id: rec.workId || newWorkId(), work: true }));
       await dbDel(DRAFT_ID);
     }
@@ -6982,7 +6994,7 @@ Réponds uniquement avec ce JSON :
   // une ancienne œuvre en cours (d'avant « Mes œuvres ») reçoit son identifiant
   async function migrateDraft() {
     const rec = await dbGet(DRAFT_ID).catch(() => null);
-    if (!rec || rec.workId || !(rec.drawings && rec.drawings.length)) return rec;
+    if (!rec || rec.workId || rec.copy || !(rec.drawings && rec.drawings.length)) return rec;
     rec.workId = newWorkId();
     rec.workName = tr`Œuvre du ${new Date(rec.date).toLocaleDateString(I18n.locale, { day: 'numeric', month: 'long' })}`;
     rec.name = rec.workName;
@@ -7005,7 +7017,8 @@ Réponds uniquement avec ce JSON :
   async function setDraftAside() {
     $('draft-offer').hidden = true;
     const rec = await dbGet(DRAFT_ID).catch(() => null);
-    if (rec && rec.drawings && rec.drawings.length) { await dbPut(Object.assign({}, rec, { id: rec.workId || newWorkId(), work: true })).catch(() => {}); await dbDel(DRAFT_ID).catch(() => {}); }
+    if (rec && rec.copy) await dbDel(DRAFT_ID).catch(() => {});
+    else if (rec && rec.drawings && rec.drawings.length) { await dbPut(Object.assign({}, rec, { id: rec.workId || newWorkId(), work: true })).catch(() => {}); await dbDel(DRAFT_ID).catch(() => {}); }
     try { localStorage.removeItem(RESUME_KEY); } catch (e) { /* ignoré */ }
     renderSaved();
   }
@@ -7114,6 +7127,7 @@ Réponds uniquement avec ce JSON :
       return;
     }
     setWork(rec.workId, rec.workName || rec.name, rec.date);
+    if (rec.copy) { state.copyOf = true; workStatus(); } // (toujours une copie : elle ne rejoint Mes œuvres qu'au premier changement)
     state.workLegacy = !!rec.legacy;
     box.hidden = true;
     saveDraft();
@@ -7816,7 +7830,7 @@ Réponds uniquement avec ce JSON :
     })().finally(() => { cloudLoading = null; });
     return cloudLoading;
   }
-  const readLocals = async () => { try { return (await dbAll()).filter((r) => !r.cart && r.drawings && r.drawings.length); } catch (e) { console.error(e); return []; } };
+  const readLocals = async () => { try { return (await dbAll()).filter((r) => !r.cart && !r.copy && r.drawings && r.drawings.length); } catch (e) { console.error(e); return []; } };
   async function renderSaved(opts) {
     if (!$('saved-list')) return;
     const seq = ++renderSeq;
@@ -9189,7 +9203,7 @@ Réponds uniquement avec ce JSON :
     const again = (opts && opts.reorder) || null;
     // (recommander une œuvre, depuis Mes commandes : l'œuvre telle quelle ; seuls la taille, l'encadrement,
     // la bordure blanche et le passe-partout se choisissent — voir reorderFromUrl)
-    pending = { comp, title, styleName, thumb: thumbOfComp(comp), fromWork: again ? again.fromWork || null : null };
+    pending = { comp, title, styleName, thumb: thumbOfComp(comp), fromWork: again ? again.fromWork || null : null, reorder: !!again };
     $('cart-add').classList.toggle('reorder', !!again);
     $('cart-add-title').textContent = again ? tr('Recommander l’œuvre') : tr('Ajouter au panier');
     choice.size = frameForComp(comp);
@@ -9275,11 +9289,13 @@ Réponds uniquement avec ce JSON :
       if (it.product === 'kit') it.kit = Object.assign({}, choice.kit); else delete it.kit;
       // Guide ou Kit : le guide de découpe est fait maintenant, sur l'œuvre ouverte, et voyage avec l'article
       // (compte, commande) : il part dans l'e-mail de confirmation et reste avec la commande
-      if ((it.product === 'guide' || it.product === 'kit') && pending.comp === state.comp) {
+      // (fait sur la composition ajoutée, même si l'atelier a recalculé l'œuvre affichée entre-temps)
+      if ((it.product === 'guide' || it.product === 'kit') && !pending.reorder) {
         busyOn(tr('Préparation de votre guide de découpe…'));
         try {
           const g = await buildGuide(comp, (t) => busyStep(t));
           const ref = `guide-${id}`;
+          pendingRefs.add(ref); // (gardé du ménage des images jusqu'à ce que l'article soit au panier)
           await filesPut(ref, { data: await g.blob.arrayBuffer(), type: 'application/pdf' });
           it.guideRef = ref;
         } catch (e) { console.error('guide', e); } finally { busyOff(); }
@@ -9291,6 +9307,7 @@ Réponds uniquement avec ce JSON :
       const items = loadCart();
       items.push(it);
       saveCart(items);
+      if (it.guideRef) pendingRefs.delete(it.guideRef); // (désormais gardé par le panier : cartRefs)
       window.Atelier.track('Panier', { produit: it.product === 'print' ? `${it.finish} ${it.size}` : it.product });
       closeModal($('cart-add'));
       openCart(tr`« ${it.title} » est dans votre panier.`);

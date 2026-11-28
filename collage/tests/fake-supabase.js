@@ -95,6 +95,8 @@
       // (comme la clé primaire : une ligne de même identifiant, même dans un autre compte, est refusée)
       if (q.op === 'insert' && q.row && q.row.id && db.rows.some((r) => r.id === q.row.id && (r.__table || 'compositions') === table)) return Promise.resolve({ data: null, error: { code: '23505', message: `duplicate key value violates unique constraint "${table}_pkey"` } });
       if (q.op === 'insert') { const row = Object.assign({ user_id: uid, created_at: new Date().toISOString(), __table: table }, q.row); db.rows.push(row); persist(); return ok([row]); }
+      // (window.__FAKE_DELETE_FAIL : la suppression refusée par le serveur, comme pour une œuvre commandée en cours)
+      if (q.op === 'delete' && window.__FAKE_DELETE_FAIL) return Promise.resolve({ data: null, error: { code: 'P0001', message: 'œuvre commandée en cours' } });
       if (q.op === 'delete') { const ids = new Set(rows.map((r) => r.id)); db.rows = db.rows.filter((r) => !ids.has(r.id)); persist(); return ok(rows.map((r) => ({ id: r.id }))); } // (comme .delete().select() : les lignes supprimées)
       if (q.op === 'update') { rows.forEach((r) => Object.assign(r, q.row)); persist(); return ok(rows); }
       if (q.order) rows.sort((a, b) => (a[q.order] < b[q.order] ? 1 : -1) * (q.asc ? -1 : 1));

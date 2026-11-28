@@ -877,9 +877,9 @@
     const id = cloudId.replace(/^cloud:/, '');
     const store = client.storage.from(BUCKET);
     const base = `${user.id}/${id}`;
-    // les fichiers d'abord, et seulement s'ils sont bien effacés la fiche : sinon (réseau coupé…) les
-    // dessins resteraient stockés alors que l'œuvre aurait disparu ; l'erreur remonte, l'œuvre reste
-    // dans la liste et la suppression peut être relancée
+    // la fiche d'abord, puis ses fichiers : une suppression interrompue (réseau coupé, page fermée) ou
+    // refusée (œuvre commandée en cours) ne laisse jamais une œuvre dans la liste sans ses fichiers ;
+    // des fichiers restés sans fiche sont effacés par le nettoyage du stockage (voir storage_unused)
     // (la fiche et la liste des fichiers : demandées en même temps)
     const [{ data: rows, error: e0 }, { data: files, error: e1 }] = await Promise.all([
       client.from('compositions').select('id, meta').eq('id', id),
@@ -893,9 +893,9 @@
     // les articles et commandes faits de cette œuvre — voir sharedRefs)
     const folders = new Set([id, ...[...paths].map((p) => p.split('/')[1])]);
     for (const f of folders) (await sharedRefs(f, id)).forEach((p) => paths.delete(p));
-    if (paths.size) { const { error: e2 } = await store.remove([...paths]); err(e2); }
-    workFiles.delete(id);
     await delRow('compositions', id);
+    workFiles.delete(id);
+    if (paths.size) { const { error: e2 } = await store.remove([...paths]); if (e2) console.warn('fichiers de l’œuvre non effacés (le nettoyage du stockage s’en chargera)', e2); }
   }
   // Supprime une ligne et vérifie qu'elle a disparu : une suppression refusée par les règles du serveur
   // (la ligne d'un autre compte) ne renvoie pas d'erreur, seulement aucune ligne supprimée

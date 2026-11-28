@@ -489,6 +489,14 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#saved-list .saved')).toHaveCount(1, { timeout: 500 });
     await expect(page.locator('#saved-status')).toContainText('réseau coupé');
     await expect(page.locator('#saved-list .saved')).toHaveCount(2);
+    // une suppression refusée par le serveur : la fiche d'abord, donc l'œuvre garde ses fichiers (jamais une œuvre sans fichiers)
+    const filesOf = (id) => page.evaluate((x) => Object.keys(window.__fake.db.files).filter((p) => p.split('/')[1] === x).length, id);
+    const n1 = await filesOf(w1);
+    expect(n1).toBeGreaterThan(0);
+    const refused = await page.evaluate(async (id) => { window.__FAKE_DELETE_FAIL = true; try { await window.__delReal('cloud:' + id); return 'supprimée'; } catch (e) { return e.message; } finally { window.__FAKE_DELETE_FAIL = false; } }, w1);
+    expect(refused).toContain('commande en cours');
+    expect(await filesOf(w1)).toBe(n1);
+    expect(await page.evaluate((id) => window.__fake.db.rows.some((r) => r.id === id), w1)).toBe(true);
     // un compte lent : la ligne part tout de suite, sans attendre le serveur
     await page.evaluate(() => { const real = window.__delReal; window.Account.cloud.del = (id) => new Promise((res) => setTimeout(res, 2500)).then(() => real(id)); });
     // supprimée : sa ligne et ses fichiers partent du compte, l'autre reste
@@ -821,7 +829,7 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#admin-more')).toBeHidden();
   });
 
-  test('suppression : si l’effacement des fichiers échoue, l’œuvre reste (fiche et dessins) et la suppression se relance ; ensuite tout est effacé', async ({ acc }) => {
+  test('suppression : la fiche d’abord ; si l’effacement des fichiers échoue ensuite, l’œuvre est quand même supprimée (le nettoyage du stockage reprend les fichiers restés)', async ({ acc }) => {
     test.setTimeout(180000);
     const { page } = acc;
     await signUpAndIn(page, 'lou@example.org', 'Rouge-Soleil-42', 'Lou');
@@ -835,15 +843,13 @@ test.describe('Comptes utilisateurs', () => {
     const before = await state();
     expect(before.row).toBe(true);
     expect(before.files).toBeGreaterThan(0);
-    // le réseau coupe pendant l'effacement des fichiers : erreur, rien n'est perdu de vue
+    // le réseau coupe pendant l'effacement des fichiers : la fiche est déjà partie (jamais une œuvre sans
+    // ses fichiers dans la liste), les fichiers restés seront effacés par le nettoyage du stockage
     await page.evaluate(() => { window.__FAKE_REMOVE_FAIL = true; });
     const msg = await page.evaluate(async (id) => { try { await window.Account.cloud.del('cloud:' + id); return ''; } catch (e) { return e.message; } }, w);
-    expect(msg).toContain('réseau coupé');
-    expect(await state()).toEqual(before);
-    // le réseau revient : la suppression relancée efface la fiche et tous les dessins
     await page.evaluate(() => { window.__FAKE_REMOVE_FAIL = false; });
-    await page.evaluate(async (id) => window.Account.cloud.del('cloud:' + id), w);
-    expect(await state()).toEqual({ row: false, files: 0 });
+    expect(msg).toBe('');
+    expect(await state()).toEqual({ row: false, files: before.files });
   });
 
   test('administration : sans réponse du serveur, « Toutes les œuvres » ne reste pas sur « Lecture… » : un message et « Réessayer »', async ({ acc }) => {
@@ -948,6 +954,11 @@ test.describe('Comptes utilisateurs', () => {
     await page.locator('#resume-yes').click();
     await page.waitForFunction((id) => AtelierGribouille.state.workId === id && AtelierGribouille.state.drawings.length === 2 && AtelierGribouille.state.comp && document.getElementById('progress').hidden, w1, { timeout: 120000 });
     await expect(page.locator('#notice')).toContainText('redécoupé', { timeout: 30000 });
+    // (le dessin redécoupé repart dans le compte : on attend cet envoi, qui sinon renverrait l'image retirée ci-dessous)
+    await page.waitForTimeout(3500);
+    await page.evaluate(() => AtelierGribouille.syncCloud());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => AtelierGribouille.syncCloud());
     // l'image même d'un dessin manque : l'œuvre ne peut pas être refaite, le message nomme le dessin
     await drop('image');
     await wipe();

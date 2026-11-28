@@ -119,9 +119,14 @@ test.describe('Mes œuvres', () => {
     await page.locator('#saved-list .saved .saved-del').click();
     await page.locator('#saved-list .saved .saved-del').click();
     await expect(page.locator('#saved-list .saved')).toHaveCount(0);
+    // la copie affichée garde ses images (elle reste proposée au retour) ; « nouvelle œuvre » : elle s'efface
+    const keys = () => page.evaluate(() => new Promise((res) => { const q = indexedDB.open('atelier-gribouille'); q.onsuccess = () => { const k = q.result.transaction('brouillon-images').objectStore('brouillon-images').getAllKeys(); k.onsuccess = () => res(k.result.length); }; }));
+    expect(await keys()).toBeGreaterThan(0);
+    await page.locator('#new-work').click();
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length === 0);
+    await expect(page.locator('#saved-list .saved')).toHaveCount(0);
     // plus rien dans le magasin des images (ni œuvre, ni panier)
-    const keys = await page.evaluate(() => new Promise((res) => { const q = indexedDB.open('atelier-gribouille'); q.onsuccess = () => { const k = q.result.transaction('brouillon-images').objectStore('brouillon-images').getAllKeys(); k.onsuccess = () => res(k.result.length); }; }));
-    expect(keys).toBe(0);
+    await expect.poll(keys).toBe(0);
   });
 
   test('renommer une œuvre de Mes œuvres : le crayon, un champ, Entrée ; le nom reste après rechargement, l’œuvre affichée prend ce titre', async ({ app }) => {
@@ -200,6 +205,29 @@ test.describe('Mes œuvres', () => {
     await expect(page.locator('#saved-list .saved')).toHaveCount(2);
     await expect(page.locator('#saved-list .saved.current')).toHaveCount(0);
     await expect(page.locator('#saved-list .saved-tag', { hasText: 'enregistrée' })).toHaveCount(1);
+    // on sort de l'atelier et on revient (« Créer une œuvre » depuis l'accueil) : la copie affichée est proposée
+    await page.waitForTimeout(1500);
+    await page.goto('index.html?nouveau');
+    await page.waitForFunction(() => window.AtelierGribouille);
+    await expect(page.locator('#resume-modal')).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('#resume-text')).toContainText('(copie)');
+    await page.locator('#resume-yes').click();
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length > 0 && AtelierGribouille.state.comp && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    expect(await page.evaluate(() => AtelierGribouille.state.comp.style)).toBe(style0);
+    expect(await page.evaluate(() => AtelierGribouille.state.copyOf)).toBe(true);
+    // toujours une copie : elle n'a pas rejoint Mes œuvres
+    await openStep(page, 'saved-section');
+    await expect(page.locator('#saved-list .saved')).toHaveCount(2);
+    await expect(page.locator('#saved-list .saved.current')).toHaveCount(0);
+    // « Commencer une nouvelle œuvre » au retour : la copie s'efface, rien ne s'ajoute à Mes œuvres
+    await page.waitForTimeout(1500);
+    await page.goto('index.html?nouveau');
+    await page.waitForFunction(() => window.AtelierGribouille);
+    await expect(page.locator('#resume-modal')).toBeVisible({ timeout: 30000 });
+    await page.locator('#resume-new').click();
+    await openStep(page, 'saved-section');
+    await expect(page.locator('#saved-list .saved')).toHaveCount(2);
+    await expect.poll(async () => (await readRecs()).filter((r) => r.id === 'brouillon').length).toBe(0);
   });
 
   test('sans dessin, « Figer » explique quoi faire', async ({ app }) => {
