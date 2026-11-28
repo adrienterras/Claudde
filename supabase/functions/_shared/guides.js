@@ -9,6 +9,12 @@ export const MAX_ATTACH = 30 * 1024 * 1024; // (au-delà, l'e-mail serait refus�
 export function guideItems(order) {
   return (order.items || []).map((item, index) => ({ index, item })).filter(({ item }) => GUIDE_PRODUCTS.includes(item.product));
 }
+// le guide envoyé par l'atelier avec un article du panier (voir cloudPut) : exactement
+// « <compte>/<article>/guide.pdf », rien d'autre (le chemin vient d'une fiche écrite par le navigateur)
+export const guideSourceOk = (path, userId) => typeof path === 'string' && typeof userId === 'string' && /^[0-9a-f-]{36}$/i.test(userId)
+  && new RegExp(`^${userId}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/guide\\.pdf$`, 'i').test(path);
+// un vrai PDF (le fichier joint à l'e-mail et rangé pour l'équipe)
+export const isPdf = (bytes) => !!(bytes && bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d);
 export const guidePath = (orderId, index) => `${orderId}/guide-${Math.max(0, Math.floor(Number(index) || 0))}.pdf`;
 export function guideFileName(order, index) {
   const n = guideItems(order).length;

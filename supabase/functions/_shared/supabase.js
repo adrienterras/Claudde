@@ -23,15 +23,23 @@ export async function rest(method, path, body, prefer) {
   return text ? JSON.parse(text) : null;
 }
 
+// le chemin d'un fichier du stockage, pour une adresse : jamais « .. » ni « . » ni segment vide. Un chemin
+// venu d'une fiche du compte (écrite par le navigateur) et contenant « .. » sortirait sinon du stockage
+// (l'adresse est normalisée avant l'envoi) vers n'importe quelle API Supabase, avec la clé serveur
+export function safePath(path) {
+  const parts = typeof path === 'string' ? path.split('/') : [];
+  if (!parts.length || parts.some((p) => !p || p === '.' || p === '..' || /[\\\u0000-\u001f]/.test(p))) throw new Error('chemin de fichier refusé');
+  return parts.map(encodeURIComponent).join('/');
+}
 // un fichier du stockage, avec la clé serveur : lu (octets, ou null s'il manque) et écrit (remplacé)
 export async function storageGet(bucket, path) {
-  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: serverHeaders() });
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${safePath(path)}`, { headers: serverHeaders() });
   if (r.status === 404 || r.status === 400) return null;
   if (!r.ok) throw new Error(`stockage (${r.status}) : ${(await r.text()).slice(0, 200)}`);
   return new Uint8Array(await r.arrayBuffer());
 }
 export async function storagePut(bucket, path, bytes, type) {
-  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, {
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${safePath(path)}`, {
     method: 'POST', headers: serverHeaders({ 'Content-Type': type, 'x-upsert': 'true' }), body: bytes,
   });
   if (!r.ok) throw new Error(`stockage (${r.status}) : ${(await r.text()).slice(0, 200)}`);

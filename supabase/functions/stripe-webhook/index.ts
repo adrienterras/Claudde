@@ -7,7 +7,7 @@ import { verifySignature, orderTrace, invoiceLink } from '../_shared/commande.js
 import { customerEmail, customerAddress, shopEmail, shopAddress, send, visualsOf } from '../_shared/emails.js';
 import { rest, thumbsOf, storageGet, storagePut } from '../_shared/supabase.js';
 import { orderLog } from '../_shared/historique.js';
-import { GUIDE_PRODUCTS, guidePath, guideAttachments } from '../_shared/guides.js';
+import { GUIDE_PRODUCTS, guidePath, guideAttachments, guideSourceOk, isPdf } from '../_shared/guides.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
 
 journalFrom('stripe-webhook');
@@ -59,9 +59,10 @@ async function paid(session: any) {
     const [row] = (await rest('GET', `compositions?id=eq.${it.compId}&user_id=eq.${order.user_id}&select=id,name,meta`)) || [];
     if (!row) continue;
     // le guide de découpe (articles Guide et Kit) : rangé avec la commande, pour l'e-mail et pour l'équipe
-    if (GUIDE_PRODUCTS.includes(it.product) && row.meta && typeof row.meta.guide === 'string' && row.meta.guide.startsWith(`${order.user_id}/`)) {
+    if (GUIDE_PRODUCTS.includes(it.product) && row.meta && guideSourceOk(row.meta.guide, order.user_id)) {
       try {
-        const bytes = await storageGet('drawings', row.meta.guide);
+        let bytes = await storageGet('drawings', row.meta.guide);
+        if (bytes && !isPdf(bytes)) { await journal('erreur', 'guide de découpe : le fichier n’est pas un PDF', order.ref); bytes = null; }
         if (bytes) await storagePut('impressions', guidePath(order.id, index), bytes, 'application/pdf');
         guides.push({ index, bytes });
       } catch (e) { console.error('guide', e); await journal('erreur', `guide de découpe : ${errText(e)}`, order.ref); }

@@ -75,6 +75,24 @@ test.describe('Commandes : calcul côté serveur', () => {
     expect(att[0]).toEqual({ filename: 'guide-de-creation-AG-261128-X1-2.pdf', content: 'JVBERg==', content_type: 'application/pdf' });
   });
 
+  test('sécurité : le guide d’un article ne vient que de son dossier ; un chemin du stockage ne sort jamais du stockage', async () => {
+    const g = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'guides.js')).href);
+    const s = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'supabase.js')).href);
+    const uid = '0b6e1c2a-3f4d-4e5f-8a9b-0c1d2e3f4a5b', art = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+    expect(g.guideSourceOk(`${uid}/${art}/guide.pdf`, uid)).toBe(true);
+    // (une fiche du compte, écrite par le navigateur, peut contenir n'importe quel chemin)
+    for (const bad of [`${uid}/../../../../../rest/v1/orders`, `${uid}/${art}/../../x/guide.pdf`, `${uid}/${art}/guide.pdf/..`, `autre/${art}/guide.pdf`,
+      `${uid}/${art}/d0.png`, `${uid}/${art}/guide.pdf?x=1`, `${uid}//guide.pdf`, null, 42]) expect(g.guideSourceOk(bad, uid), String(bad)).toBe(false);
+    expect(g.guideSourceOk(`${uid}/${art}/guide.pdf`, '.*')).toBe(false);
+    expect(g.isPdf(new TextEncoder().encode('%PDF-1.7 …'))).toBe(true);
+    expect(g.isPdf(new TextEncoder().encode('[{"ref":"AG-1"}]'))).toBe(false);
+    expect(g.isPdf(null)).toBe(false);
+    // les fonctions du stockage refusent « .. », « . » et les segments vides
+    expect(s.safePath('u/a b/é.pdf')).toBe('u/a%20b/%C3%A9.pdf');
+    for (const bad of ['u/../../rest/v1/orders', 'u/./x', 'u//x', '/u/x', 'u/x/', '..', 'u/a\\b', 'u/a\nb', '', null]) expect(() => s.safePath(bad), String(bad)).toThrow('chemin de fichier refusé');
+    await expect(s.storageGet('drawings', `${uid}/../../../../../rest/v1/orders`)).rejects.toThrow('chemin de fichier refusé');
+  });
+
   test('la session de paiement : montants en centimes, adresse en France, livraison, retour sur le site', async () => {
     const m = await load();
     const items = m.orderItems([{ id: 'a', name: 'Lou', meta: { cart: cart({ qty: 2 }) } }, { id: 'd', name: 'HD', meta: { cart: { product: 'hd', W: 30, H: 40 } } }]);
