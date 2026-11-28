@@ -468,32 +468,40 @@
     const total = (meta.drawings || []).length;
     // (les sujets d'une même feuille partagent son image : téléchargée une fois)
     const files = new Map();
+    // un fichier absent du stockage : null (les autres erreurs, réseau compris, remontent)
+    const gone = (e) => !!e && (/not.?found|introuvable|does not exist/i.test(e.message || '') || /^40[04]$/.test(String(e.statusCode || e.status || '')));
+    const fetchFile = async (p) => { const r = await store.download(p); if (gone(r.error)) return null; err(r.error); return r.data.arrayBuffer(); };
+    let rebuilt = 0;
     for (let i = 0; i < total; i++) {
       const d = meta.drawings[i];
       if (!files.has(d.file)) {
-        const dl = await store.download(d.file);
-        err(dl.error);
-        files.set(d.file, await dl.data.arrayBuffer());
+        const bytes = await fetchFile(d.file);
+        // (l'image même du dessin : sans elle, l'œuvre ne peut pas être refaite ; le dessin est nommé)
+        if (!bytes) throw new Error(tr`l’image du dessin ${i + 1}${d.name ? ` (« ${d.name} »)` : ''} manque dans le compte : l’œuvre ne peut pas être rouverte`);
+        files.set(d.file, bytes);
       }
       const bytes = files.get(d.file);
+      // une retouche, une découpe ou une page de travail manquante : le dessin est redécoupé à l'ouverture
+      let lost = false;
       const edits = [];
       for (const e of d.pieceEdits || []) {
         if (!e || !e.mask) { edits.push(null); continue; }
-        const m = await store.download(e.mask);
-        err(m.error);
-        edits.push(Object.assign({}, e, { mask: await m.data.arrayBuffer() }));
+        const mask = await fetchFile(e.mask);
+        if (!mask) { lost = true; edits.push(null); continue; }
+        edits.push(Object.assign({}, e, { mask }));
       }
       let saved = d.saved || null;
       if (saved && saved.page && typeof saved.page.data === 'string') {
-        const get = async (p) => { const r = await store.download(p); err(r.error); return r.data.arrayBuffer(); };
+        const page = await fetchFile(saved.page.data);
         const atlases = [];
-        for (const at of saved.atlases || []) atlases.push(Object.assign({}, at, { data: await get(at.data) }));
-        saved = Object.assign({}, saved, { page: Object.assign({}, saved.page, { data: await get(saved.page.data) }), atlases });
+        for (const at of saved.atlases || []) atlases.push(Object.assign({}, at, { data: page ? await fetchFile(at.data) : null }));
+        if (!page || atlases.some((a) => !a.data)) { lost = true; saved = null; } else saved = Object.assign({}, saved, { page: Object.assign({}, saved.page, { data: page }), atlases });
       }
+      if (lost) rebuilt++;
       drawings.push(Object.assign({}, d, { data: bytes, pieceEdits: edits, saved }));
       onProgress && onProgress(i + 1, total);
     }
-    return { id: cloudId, v: meta.v || undefined, name: data.name, date: meta.date || data.created_at, thumb: data.thumb, settings: meta.settings, comp: meta.comp, drawings, cloud: true, workName: meta.workName || null, print: meta.print || null, fromWork: typeof meta.fromWork === 'string' ? meta.fromWork : null };
+    return { id: cloudId, v: meta.v || undefined, name: data.name, date: meta.date || data.created_at, thumb: data.thumb, settings: meta.settings, comp: meta.comp, drawings, cloud: true, workName: meta.workName || null, print: meta.print || null, fromWork: typeof meta.fromWork === 'string' ? meta.fromWork : null, rebuilt };
   }
 
   // ---------- Mes œuvres dans le compte ----------

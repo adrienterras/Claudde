@@ -138,7 +138,7 @@
       const me = db.session && db.session.user, work = path.split('/')[1];
       const opened = (l) => l.admin === uid && l.owner === owner && (isAdm(me) || l.id === work || ((db.rows.find((r) => r.id === l.id) || {}).meta || {}).fromWork === work);
       if (owner !== uid && !(isStaff(me) && work !== 'exports' && window.__fake.adminLog.some(opened))) return { data: null, error: { message: 'Object not found' } };
-      const f = db.files[path]; if (!f) return { data: null, error: { message: `fichier absent : ${path}` } }; return { data: new Blob([unb64(f)]), error: null }; },
+      const f = db.files[path]; if (!f) return { data: null, error: { message: `Object not found : ${path}`, statusCode: '404' } }; return { data: new Blob([unb64(f)]), error: null }; },
     async list(prefix) { return { data: Object.keys(db.files).filter((p) => p.startsWith(prefix + '/')).map((p) => ({ name: p.slice(prefix.length + 1) })), error: null }; },
     async copy(from, to) { const uid = db.session && db.session.user.id; if (window.__FAKE_COPY_FAIL || !db.files[from] || from.split('/')[0] !== uid) return { data: null, error: { message: 'Object not found' } }; db.files[to] = db.files[from]; persist(); window.__fake.calls.push(['copy', to, from]); return { data: { path: to }, error: null }; },
     async remove(paths) { if (window.__FAKE_REMOVE_FAIL) return { data: null, error: { message: 'réseau coupé' } }; paths.forEach((p) => { delete db.files[p]; }); persist(); return { data: paths, error: null }; }, // (__FAKE_REMOVE_FAIL : l'effacement des fichiers échoue)

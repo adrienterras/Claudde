@@ -920,6 +920,44 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#resume-modal')).toBeHidden();
   });
 
+  test('réouverture depuis le compte : un fichier de découpe manquant n’empêche pas d’ouvrir (le dessin est redécoupé) ; une image manquante est nommée', async ({ acc }) => {
+    test.setTimeout(240000);
+    const { page } = acc;
+    await signUpAndIn(page, 'manque@example.org', 'Rouge-Soleil-42', 'Lou');
+    await page.setInputFiles('#file', ['page-two.png'].map(fixture));
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length === 2 && AtelierGribouille.state.comp && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    await waitDraft(page, 2);
+    const w1 = await page.evaluate(() => AtelierGribouille.state.workId);
+    await page.evaluate(() => AtelierGribouille.syncCloud());
+    await page.waitForFunction((id) => window.__fake.db.rows.some((r) => r.id === id && r.meta.work), w1);
+    const wipe = () => page.evaluate(() => new Promise((res) => { Object.keys(localStorage).filter((k) => k.startsWith('atelier.oeuvres-vues')).forEach((k) => localStorage.removeItem(k)); localStorage.removeItem('atelier.nouvelle'); const r = indexedDB.deleteDatabase('atelier-gribouille'); r.onsuccess = res; r.onerror = res; r.onblocked = res; }));
+    // (un fichier du compte disparaît)
+    const drop = (pick) => page.evaluate(([id, pick]) => {
+      const row = window.__fake.db.rows.find((r) => r.id === id);
+      const d = row.meta.drawings.find((x) => x.saved && x.saved.page) || row.meta.drawings[0];
+      const path = pick === 'page' ? d.saved.page.data : d.file;
+      delete window.__fake.db.files[path];
+      localStorage.setItem('fake.files', JSON.stringify(window.__fake.db.files));
+      return path;
+    }, [w1, pick]);
+    // la page de travail d'un dessin manque : l'œuvre se rouvre quand même, le dessin est redécoupé, et c'est dit
+    expect(await drop('page')).toMatch(/-page\.jpg$/);
+    await wipe();
+    await page.goto('index.html');
+    await expect(page.locator('#resume-modal')).toBeVisible({ timeout: 30000 });
+    await page.locator('#resume-yes').click();
+    await page.waitForFunction((id) => AtelierGribouille.state.workId === id && AtelierGribouille.state.drawings.length === 2 && AtelierGribouille.state.comp && document.getElementById('progress').hidden, w1, { timeout: 120000 });
+    await expect(page.locator('#notice')).toContainText('redécoupé', { timeout: 30000 });
+    // l'image même d'un dessin manque : l'œuvre ne peut pas être refaite, le message nomme le dessin
+    await drop('image');
+    await wipe();
+    await page.goto('index.html');
+    await expect(page.locator('#resume-modal')).toBeVisible({ timeout: 30000 });
+    await page.locator('#resume-yes').click();
+    await expect(page.locator('#notice')).toContainText('manque dans le compte', { timeout: 60000 });
+    await expect(page.locator('#notice')).not.toContainText('Object not found');
+  });
+
   test('une version plus récente venue d’un autre appareil : un bandeau, « Ouvrir cette version » ou « Garder celle-ci », sans ping-pong', async ({ acc }) => {
     const { page } = acc;
     await signUpAndIn(page, 'duo@example.org', 'Rouge-Soleil-42', 'Duo');

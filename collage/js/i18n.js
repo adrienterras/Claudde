@@ -777,6 +777,8 @@
     'Préparation…': 'Preparing…',
     'Assemblage du PDF…': 'Assembling the PDF…',
     'Préparation du guide…': 'Preparing the guide…',
+    'l’image du dessin {0}{1} manque dans le compte : l’œuvre ne peut pas être rouverte': 'the image of drawing {0}{1} is missing from the account: the artwork cannot be reopened',
+    '{0} dessin(s) redécoupé(s) à l’ouverture : leurs fichiers de découpe manquaient dans le compte. Vérifiez leur découpe dans l’onglet Dessins.': '{0} drawing(s) cut out again on opening: their cut-out files were missing from the account. Check their cut-out in the Drawings tab.',
     'Cette œuvre fait partie d’une commande en cours : elle pourra être supprimée une fois la commande livrée.': 'This artwork is part of an order in progress: it can be deleted once the order is delivered.',
     'Une œuvre commandée ne se modifie plus : rouvrez-la, l’atelier en fait une copie.': 'An ordered artwork can no longer be changed: reopen it and the studio makes a copy.',
     'Une commande est en cours ({0}) : le compte pourra être supprimé une fois la commande livrée. Écrivez-nous si besoin.': 'An order is in progress ({0}): the account can be deleted once the order is delivered. Write to us if needed.',

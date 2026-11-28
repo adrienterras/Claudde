@@ -8384,6 +8384,8 @@ Réponds uniquement avec ce JSON :
     resetEditHint(); // l'astuce revient à chaque ouverture d'œuvre
     savedStatus(tr`« ${rec.name} » rouverte : ${comp.items.length} découpes et ${comp.bg.length} pages reposées${nEdits ? tr`, ${nEdits} retouche(s) rejouée(s)` : ''}${nSkipped ? tr`, ${nSkipped} retouche(s) non rejouée(s) : dessin relu différemment, découpe automatique gardée` : ''}. L’œuvre est affichée sur la toile.`);
     if (nSkipped) notice(tr`${nSkipped} retouche(s) de découpe n’ont pas pu être replacées sur le dessin relu : la découpe automatique est gardée pour ce(s) dessin(s).`);
+    // (fichiers de découpe absents du compte : ces dessins ont été redécoupés à l'ouverture)
+    if (rec.rebuilt) notice(tr`${rec.rebuilt} dessin(s) redécoupé(s) à l’ouverture : leurs fichiers de découpe manquaient dans le compte. Vérifiez leur découpe dans l’onglet Dessins.`);
     return rec;
   }
 
