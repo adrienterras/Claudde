@@ -6422,7 +6422,10 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
   // l'article. (Sans comptes — atelier hors ligne, essais — elle reste visible ; exportForAll : les tests.)
   function syncTeamTools() {
     const A = window.Account, cfg = window.ATELIER_CONFIG || {};
-    const team = !(A && A.enabled) || cfg.exportForAll === true || !!(A.canDashboard && A.canDashboard());
+    // (sans comptes configurés, l'atelier seul, en local : tout est ouvert ; comptes configurés mais non chargés
+    // — bibliothèque bloquée par une extension — : l'export reste fermé)
+    const accounts = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
+    const team = !accounts || cfg.exportForAll === true || !!(A && A.enabled && A.canDashboard && A.canDashboard());
     document.body.classList.toggle('no-export', !team);
     // (l'équipe exporte aussi depuis le panneau du compte : « Outils de l'équipe », seul chemin sur téléphone)
     const staff = !!(A && A.enabled && A.canDashboard && A.canDashboard());
@@ -9749,6 +9752,9 @@ Réponds uniquement avec ce JSON :
     try { st = await A.mfaState(); } catch (e) { console.error(e); }
     if (st !== 'ok') { staffSay(tr('Validez d’abord la double authentification sur la page Gestion des commandes, puis réessayez.')); return; }
     const orderId = q.get('fichier-hd'), index = Math.max(0, Math.floor(Number(q.get('article')) || 0));
+    // le fichier HD (qui remplace le précédent) ne se fait que depuis la page Gestion des commandes, dans son
+    // cadre : un lien ouvert ailleurs (reçu par e-mail, piégé) n'écrase rien
+    if (orderId && !BACKSTAGE) { staffSay(tr('Le fichier HD se fait depuis la page Gestion des commandes.')); return; }
     // (les commandes lues d'abord : leurs œuvres deviennent ouvrables, voir Account.orders.admin)
     let rows = [];
     try { rows = await A.orders.admin(); } catch (e) { console.error(e); staffSay(tr`Commandes indisponibles : ${e.message}`); return; }

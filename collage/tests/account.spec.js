@@ -74,6 +74,22 @@ test.describe('Comptes utilisateurs', () => {
     await ctx.close();
   });
 
+  test('comptes configurés mais leur bibliothèque bloquée (extension) : l’export reste fermé', async ({ browser }) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/vendor/supabase.js', (r) => r.abort());
+    await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: 'https://fake.supabase.co', supabaseAnonKey: 'anon' };" }));
+    await page.goto('index.html');
+    await page.waitForFunction(() => window.AtelierGribouille);
+    expect(await page.evaluate(() => window.Account && window.Account.enabled)).toBeFalsy();
+    await expect(page.locator('body')).toHaveClass(/no-export/);
+    expect(await page.evaluate(() => Object.keys(window.AtelierGribouille))).toEqual(['hasWork']);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+
   test('téléphone : les champs de connexion font 16 px (iOS ne zoome pas en les remplissant)', async ({ acc }) => {
     const { page } = acc;
     await page.setViewportSize({ width: 390, height: 844 });

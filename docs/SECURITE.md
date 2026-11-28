@@ -309,6 +309,49 @@ de production, puis supprimer leurs copies au niveau du dépôt ; une clé Supab
 possible ; supprimer l'ancien workflow Firebase de la branche `main` et le secret
 `FIREBASE_SERVICE_ACCOUNT` s'ils ne servent plus.
 
+## Audit du 28 novembre 2026 (serveur, navigateur, dépôt)
+
+Corrigé :
+- **Critique — chemin du stockage** : le chemin du guide de découpe (`meta.guide`, écrit par le
+  navigateur dans la fiche de l'article) n'était contrôlé que par son début ; avec « .. », l'adresse
+  normalisée sortait du stockage vers n'importe quelle API Supabase, lue avec la clé serveur au paiement
+  et jointe à l'e-mail de confirmation (toutes les commandes, par exemple). `storageGet`/`storagePut`
+  refusent maintenant « .. », « . », les segments vides et les caractères de contrôle (`safePath`) ; le
+  webhook n'accepte que `<compte>/<article>/guide.pdf` (`guideSourceOk`) et ne range ni ne joint qu'un
+  vrai PDF (`isPdf`). Aucune commande Guide ou Kit n'était possible (atelier Originaux pas encore ouvert).
+- **Export** : des comptes configurés mais non chargés (bibliothèque bloquée par une extension) ouvraient
+  l'export ; il reste désormais fermé (décision d'après la configuration, comme `OPEN_API`).
+- **Lien du fichier HD** : `?fichier-hd=` ne fait plus le fichier (qui remplace le précédent) qu'ouvert
+  dans le cadre de la page Gestion des commandes (`coulisse=1`, page parente).
+- Mots de passe : la règle du site est celle de Supabase (quatre familles, symboles comptés pareil).
+
+Vérifié correct : signature Stripe (HMAC, 300 s, comparaison en temps constant) et notification traitée
+une fois ; prix recalculés par le serveur ; annulation conditionnelle et idempotente ; `facture`, `commande-
+statut`, `tableau-de-bord` (rôle dans `app_metadata` + aal2) ; partage (jeton serveur, chemins du dossier du
+propriétaire) ; RLS de toutes les tables ; fonctions `security definer` (`search_path` fixé, pas d'`anon`) ;
+échappement HTML partout (pages de l'équipe comprises) et dans les e-mails ; postMessage vérifié (origine
+et cadre) ; redirections (facture Stripe en https, paiement, connexion) ; CSP sur les 9 pages sans script
+en ligne ; aucun secret dans l'historique ; workflows en lecture seule, actions figées sur leur commit ;
+bibliothèques récentes (jsPDF 4.2.1, supabase-js 2.117.2, tesseract.js 7.0.0 ; pdf.js 3.11 neutralisé).
+
+À décider :
+- **Œuvre commandée modifiable** : après paiement, le client peut encore modifier ou supprimer sa fiche
+  et ses fichiers (règles « own rows » / « own folder ») ; l'équipe imprimerait l'état du moment. Proposé :
+  un déclencheur qui refuse modification et suppression d'une œuvre commandée, et la même règle sur ses
+  fichiers (SQL à exécuter).
+- **Guide remboursé** : le guide PDF part dès le paiement et la commande reste annulable tant qu'elle est
+  « payée » : guide gratuit après remboursement. Refuser l'annulation d'un article numérique déjà envoyé
+  (avec renonciation au droit de rétractation à l'achat), ou ne rembourser que le physique.
+- **Export côté navigateur** : le fichier HD et le guide sont produits dans le navigateur ; le masquage
+  pour les clients se contourne (console). Limite commerciale acceptée, ou filigrane / production serveur.
+- Faibles : rôle `admin` sans aal2 accepté pour lever les quotas (`has_admin_role`) ; `staff_order_thumbs`
+  accepte aussi les commandes non payées ; HSTS sans `includeSubDomains`.
+
+À faire par l'éditeur (toujours ouvert) : faire tourner la clé `service_role` (présente une semaine dans un
+workflow en octobre) puis supprimer le secret `SUPABASE_SERVICE_ROLE_KEY` du dépôt ; limiter l'environnement
+GitHub `production` à la branche publiée et y mettre les trois clés de publication. Fait le 28 novembre :
+règle GitHub « Production » (ni force-push ni suppression de la branche), limites de débit Supabase vérifiées.
+
 ## Rejouer l'audit
 
 - `git log --all -p -S"service_role"` et `-S"sb_secret"`, puis les motifs `sk_live`, `rk_live`,

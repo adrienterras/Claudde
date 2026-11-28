@@ -777,6 +777,7 @@
     'Préparation…': 'Preparing…',
     'Assemblage du PDF…': 'Assembling the PDF…',
     'Préparation du guide…': 'Preparing the guide…',
+    'Le fichier HD se fait depuis la page Gestion des commandes.': 'The HD file is made from the Order management page.',
     'Quel format ?': 'Which format?',
     'PDF à l’échelle': 'PDF to scale',
     'Format du fichier': 'File format',
