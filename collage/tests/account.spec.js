@@ -1650,6 +1650,7 @@ test.describe('Comptes utilisateurs', () => {
     await expect(body.locator('#tb-sante')).toContainText('Mises en ligne illisibles');
     // (la clé serveur utilisée par les fonctions : l'ancienne tant que la nouvelle n'est pas là)
     await expect(body.locator('#tb-sante')).toContainText('Clé serveur (Supabase)Ancienne clé');
+    await expect(body.locator('#tb-sante')).toContainText('12 fichiers inutilisés effacés (310 Mo libérés)');
     // tout ce qui vient du serveur est du texte, jamais du code
     expect(await body.locator('#tb-ventes .tb-list:not(.tb-team) b, #tb-ventes .tb-list i').allTextContents()).toEqual(['AG-261127-PREP']);
     await expect(body.locator('#tb-sante .tb-list.err')).toContainText('<b>boom</b>');

@@ -169,6 +169,10 @@ function sante(s, v) {
   const errs = (s.erreurs || []).slice(0, 6).map((e) => `<li><span>${esc(e.message)}</span><span class="num">${esc(e.fn)}</span><small>${esc(when(e.at))}</small></li>`).join('') || '<li class="empty">Aucune erreur ces 7 derniers jours.</li>';
   const mails = (s.emails || []).slice(0, 6).map((e) => `<li><span>${esc(e.what)}</span><span class="num">${esc(e.ref || '')}</span><small>${esc(when(e.at))} · ${esc(e.reason || '')}</small></li>`).join('') || '<li class="empty">Tous les e-mails sont partis.</li>';
   const svc = s.services || {};
+  // (une fois par jour : les fichiers qu'aucune œuvre, commande ni export n'utilise plus, inchangés depuis 7 jours)
+  const nt = s.nettoyage;
+  const clean = !nt ? '<span class="empty">Pas encore de nettoyage : il se fait à l’ouverture du tableau de bord, une fois par jour.</span>'
+    : `<span>${esc(nt.message || '')}</span>${nt.at ? `<span class="num">${esc(when(nt.at))}</span>` : ''}`;
   const one = (label, st, okText, badText) => `<li><span>${esc(label)}</span><span>${st === true ? pill('ok', okText) : st === 'test' ? pill('info', 'Mode test') : pill('bad', badText)}</span></li>`;
   return `<section class="tb-sec" id="tb-sante" aria-labelledby="tb-h-sante">
     <h2 id="tb-h-sante">Santé technique</h2>
@@ -178,6 +182,8 @@ function sante(s, v) {
     <ul class="tb-list err">${errs}</ul>
     <p class="tb-sub">E-mails non partis</p>
     <ul class="tb-list">${mails}</ul>
+    <p class="tb-sub">Nettoyage du stockage</p>
+    <ul class="tb-list"><li>${clean}</li></ul>
     <p class="tb-sub">Services</p>
     <ul class="tb-list">
       <li><span>Clé serveur (Supabase)</span><span>${svc.cle === 'secret' ? pill('ok', 'Nouvelle clé') : svc.cle === 'legacy' ? pill('info', 'Ancienne clé') : pill('bad', 'Absente')}</span></li>

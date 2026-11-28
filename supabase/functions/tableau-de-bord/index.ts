@@ -4,7 +4,8 @@
 // les mises en ligne (GitHub, clé en lecture seule GITHUB_TOKEN_LECTURE) et l'audience (Umami,
 // UMAMI_API_KEY). Une source qui ne répond pas n'empêche pas les autres.
 import { ORIGINS } from '../_shared/commande.js';
-import { rest, dashboardOf, replier, SERVICE_KEY_KIND } from '../_shared/supabase.js';
+import { rest, dashboardOf, replier, storageDelete, SERVICE_KEY_KIND } from '../_shared/supabase.js';
+import { lastCleanup, cleanupDue, cleanStorage } from '../_shared/nettoyage.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
 import { stripeMode, deploysOf, audienceOf, lastDays, GITHUB_REPO, GITHUB_BRANCH, UMAMI_API, UMAMI_SITE } from '../_shared/tableau.js';
 
@@ -67,6 +68,15 @@ Deno.serve(async (req) => {
       services: { cle: SERVICE_KEY_KIND, resend: !!env('RESEND_API_KEY'), umami: !!env('UMAMI_API_KEY') && !(aud as any).error, github: !!(runs as any).runs },
     });
     d.audience = aud;
+    // le nettoyage du stockage : une fois par jour au plus, après la réponse (le tableau ne l'attend pas)
+    const last = await lastCleanup(rest).catch(() => null);
+    d.sante.nettoyage = last;
+    if (cleanupDue(last)) {
+      const job = cleanStorage({ rest, remove: storageDelete, journal }).catch(async (e) => { await journal('erreur', `nettoyage du stockage : ${errText(e)}`); return null; });
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt && typeof rt.waitUntil === 'function') { rt.waitUntil(job); d.sante.nettoyage = { at: null, message: 'nettoyage en cours' }; }
+      else { const done = await job; d.sante.nettoyage = done ? { at: new Date().toISOString(), message: done.message } : last; }
+    }
     return reply(200, d);
   } catch (e) {
     console.error(e);

@@ -671,3 +671,36 @@ create policy "drawings: own folder replace" on storage.objects
 create policy "drawings: own folder remove" on storage.objects
   for delete to authenticated
   using (bucket_id = 'drawings' and (storage.foldername(name))[1] = auth.uid()::text and not public.drawing_frozen(name, true));
+
+-- Nettoyage du stockage (28 novembre 2026). Les fichiers du bucket « drawings » qu'aucune fiche n'utilise
+-- plus (aucune œuvre, article du panier, commande, œuvre reçue, ni export ne cite leur chemin) et qui n'ont
+-- pas bougé depuis au moins p_days jours (un envoi en cours n'est jamais touché : ses fichiers partent
+-- avant sa fiche). La fonction « tableau-de-bord » les efface avec l'API Storage, une fois par jour au plus,
+-- et l'inscrit au journal (kind « nettoyage »). Appelable seulement avec la clé serveur.
+alter table public.site_events drop constraint if exists site_events_kind_check;
+alter table public.site_events add constraint site_events_kind_check check (kind in ('erreur', 'email', 'nettoyage'));
+
+create or replace function public.storage_unused(p_days integer default 7, p_limit integer default 1000)
+returns table (name text, size bigint)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with used as (
+    select distinct m[1] as name
+    from public.compositions c, regexp_matches(c.meta::text, '"([0-9a-f]{8}-[0-9a-f-]{27}/[^"\\]+)"', 'g') as m
+    union
+    select e.path from public.exports e
+  )
+  select o.name, case when (o.metadata ->> 'size') ~ '^[0-9]{1,15}$' then (o.metadata ->> 'size')::bigint else 0 end
+  from storage.objects o
+  where o.bucket_id = 'drawings'
+    and coalesce(o.updated_at, o.created_at) < now() - make_interval(days => greatest(p_days, 1))
+    and not exists (select 1 from used u where u.name = o.name)
+  order by o.created_at
+  limit least(greatest(p_limit, 1), 5000);
+$$;
+revoke all on function public.storage_unused(integer, integer) from public;
+revoke execute on function public.storage_unused(integer, integer) from anon, authenticated;
+grant execute on function public.storage_unused(integer, integer) to service_role;

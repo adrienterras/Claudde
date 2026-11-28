@@ -93,6 +93,32 @@ test.describe('Commandes : calcul côté serveur', () => {
     await expect(s.storageGet('drawings', `${uid}/../../../../../rest/v1/orders`)).rejects.toThrow('chemin de fichier refusé');
   });
 
+  test('nettoyage du stockage : une fois par jour, par lots, au journal ; un effacement refusé s’arrête et se dit', async () => {
+    const n = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'nettoyage.js')).href);
+    const now = Date.parse('2026-11-28T20:00:00Z');
+    expect(n.cleanupDue(null, now)).toBe(true);
+    expect(n.cleanupDue({ at: '2026-11-28T08:00:00Z' }, now)).toBe(false);
+    expect(n.cleanupDue({ at: '2026-11-27T19:00:00Z' }, now)).toBe(true);
+    expect(n.sizeText(310 * 1024 ** 2)).toBe('310 Mo');
+    expect(n.sizeText(1.2 * 1024 ** 3)).toBe('1,2 Go');
+    const rows = Array.from({ length: 230 }, (_, i) => ({ name: `u/w/${i}.jpg`, size: 1024 ** 2 }));
+    const calls = [], removed = [], logged = [];
+    const rest = async (m, p, b) => { calls.push([m, p, b]); return rows; };
+    const res = await n.cleanStorage({ rest, remove: async (bucket, paths) => { removed.push([bucket, paths.length]); }, journal: async (k, m) => { logged.push([k, m]); } });
+    expect(calls[0]).toEqual(['POST', 'rpc/storage_unused', { p_days: 7, p_limit: 2000 }]);
+    expect(removed).toEqual([['drawings', 100], ['drawings', 100], ['drawings', 30]]);
+    expect(res.n).toBe(230);
+    expect(logged).toEqual([['nettoyage', '230 fichiers inutilisés effacés (230 Mo libérés)']]);
+    // rien à effacer : on le note quand même (sinon il repasserait à chaque ouverture)
+    logged.length = 0;
+    await n.cleanStorage({ rest: async () => [], remove: async () => { throw new Error('jamais'); }, journal: async (k, m) => { logged.push([k, m]); } });
+    expect(logged).toEqual([['nettoyage', 'aucun fichier inutilisé']]);
+    // un effacement refusé : l'erreur remonte (le tableau de bord l'inscrit au journal), rien n'est annoncé
+    logged.length = 0;
+    await expect(n.cleanStorage({ rest, remove: async () => { throw new Error('stockage (403)'); }, journal: async (k, m) => { logged.push([k, m]); } })).rejects.toThrow('403');
+    expect(logged).toEqual([]);
+  });
+
   test('la session de paiement : montants en centimes, adresse en France, livraison, retour sur le site', async () => {
     const m = await load();
     const items = m.orderItems([{ id: 'a', name: 'Lou', meta: { cart: cart({ qty: 2 }) } }, { id: 'd', name: 'HD', meta: { cart: { product: 'hd', W: 30, H: 40 } } }]);

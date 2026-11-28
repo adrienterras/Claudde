@@ -352,6 +352,15 @@ Points faibles corrigés le même soir : l'exception des quotas de l'administrat
 la fonction « partage ») exige la double authentification ; `staff_order_thumbs` ne montre que les vignettes
 des commandes payées ; HSTS avec `includeSubDomains` (`deploy/preparer-site.sh`).
 
+Nettoyage du stockage (même soir) : la fonction SQL `storage_unused` (clé serveur seulement) liste les
+fichiers du bucket `drawings` qu'aucune fiche ne cite plus (œuvre, panier, commande, œuvre reçue, export)
+et inchangés depuis 7 jours ; la fonction « tableau-de-bord » les efface (API Storage, par lots, 2 000 au
+plus par passage) une fois par jour au plus, à l'ouverture du tableau de bord, et l'inscrit au journal
+(`site_events`, kind « nettoyage », affiché dans Santé technique). Le bucket `impressions` n'est jamais
+touché. Côté atelier, la liste des fichiers déjà envoyés d'une œuvre est relue au plus toutes les 10 minutes.
+Vérifié dans une base locale (gardés : fichiers cités, guide, export avec fiche, envois récents, fichiers
+d'impression ; effacés : ancienne version, fichier sans fiche, export sans fiche, compte supprimé).
+
 Fait par l'éditeur le 28 novembre : anciennes clés Supabase (JWT `anon` et `service_role`, dont celle
 exposée en octobre) désactivées — les fonctions prennent la nouvelle clé secrète (`SUPABASE_SECRET_KEYS`,
 le tableau de bord dit laquelle sert) et le site la clé publique `sb_publishable` ; secret

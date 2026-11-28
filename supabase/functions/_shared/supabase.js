@@ -120,6 +120,12 @@ export async function storageCopy(bucket, from, to) {
   throw new Error(`stockage (${r.status}) : ${text.slice(0, 200)}`);
 }
 
+// effacer des fichiers du stockage, ou une erreur (le nettoyage : un échec doit se voir)
+export async function storageDelete(bucket, paths) {
+  if (!paths.length) return;
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}`, { method: 'DELETE', headers: serverHeaders(), body: JSON.stringify({ prefixes: paths }) });
+  if (!r.ok) throw new Error(`stockage (${r.status}) : ${(await r.text()).slice(0, 200)}`);
+}
 // effacer des fichiers du stockage (une copie abandonnée)
 export async function storageRemove(bucket, paths) {
   if (!paths.length) return;

@@ -390,7 +390,7 @@
     let have = new Set(), wbase = '';
     if (rec.fromWork) {
       wbase = `${user.id}/${rec.fromWork}`;
-      have = workFiles.get(rec.fromWork) || await withTimeout(store.list(wbase, { limit: 1000 }), 30000).then(({ data }) => new Set((data || []).map((f) => f.name))).catch(() => new Set());
+      have = (Date.now() - (workFilesAt.get(rec.fromWork) || 0) < WORK_FILES_FRESH && workFiles.get(rec.fromWork)) || await withTimeout(store.list(wbase, { limit: 1000 }), 30000).then(({ data }) => new Set((data || []).map((f) => f.name))).catch(() => new Set());
     }
     const from = (name) => (name && have.has(name) ? `${wbase}/${name}` : null);
     // src : le fichier de l'œuvre, déjà dans le compte, repris tel quel (rien n'est copié ni envoyé) ;
@@ -503,7 +503,11 @@
    * planche de découpes) n'est envoyée qu'une fois, nommée d'après sa clé ; les fichiers qui ne
    * servent plus sont effacés (y compris ceux d'une ancienne sauvegarde ou de l'ancien brouillon unique).
    */
-  const workFiles = new Map(); // œuvre → noms des fichiers déjà dans son dossier (relus une fois)
+  const workFiles = new Map(); // œuvre → noms des fichiers déjà dans son dossier (relus au plus toutes les 10 min)
+  // (le nettoyage du stockage efface chaque jour les fichiers qu'aucune fiche n'utilise plus : une liste
+  // gardée trop longtemps pourrait en compter un qui n'existe plus, et l'œuvre le citerait sans le renvoyer)
+  const workFilesAt = new Map();
+  const WORK_FILES_FRESH = 10 * 60e3;
   const safeName = (key) => String(key).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 80);
   // les fichiers d'une fiche (image, page de travail et planches, anciennes retouches)
   const pathsOf = (meta) => {
@@ -532,11 +536,12 @@
     if (!user) throw new Error(tr('Connectez-vous pour garder votre œuvre dans votre compte.'));
     const id = rec.workId, base = `${user.id}/${id}`;
     const store = client.storage.from(BUCKET);
-    let names = workFiles.get(id);
+    let names = Date.now() - (workFilesAt.get(id) || 0) < WORK_FILES_FRESH ? workFiles.get(id) : null;
     if (!names) {
       const { data } = await store.list(base, { limit: 1000 });
       names = new Set((data || []).map((f) => f.name));
       workFiles.set(id, names);
+      workFilesAt.set(id, Date.now());
     }
     const used = new Set();
     // (plusieurs dessins à la fois : un fichier commun à deux dessins — les sujets d'une même feuille —
