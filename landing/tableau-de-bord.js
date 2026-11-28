@@ -180,6 +180,7 @@ function sante(s, v) {
     <ul class="tb-list">${mails}</ul>
     <p class="tb-sub">Services</p>
     <ul class="tb-list">
+      <li><span>Clé serveur (Supabase)</span><span>${svc.cle === 'secret' ? pill('ok', 'Nouvelle clé') : svc.cle === 'legacy' ? pill('info', 'Ancienne clé') : pill('bad', 'Absente')}</span></li>
       ${one('Paiement (Stripe)', v.stripeMode === 'live' ? true : v.stripeMode === 'test' ? 'test' : false, 'En service', 'Non configuré')}
       ${one('E-mails (Resend)', svc.resend, 'En service', 'Clé manquante')}
       ${one('Audience (Umami)', svc.umami, 'Branchée', 'Clé manquante')}

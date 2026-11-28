@@ -4,7 +4,7 @@
 // les mises en ligne (GitHub, clé en lecture seule GITHUB_TOKEN_LECTURE) et l'audience (Umami,
 // UMAMI_API_KEY). Une source qui ne répond pas n'empêche pas les autres.
 import { ORIGINS } from '../_shared/commande.js';
-import { rest, dashboardOf, replier } from '../_shared/supabase.js';
+import { rest, dashboardOf, replier, SERVICE_KEY_KIND } from '../_shared/supabase.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
 import { stripeMode, deploysOf, audienceOf, lastDays, GITHUB_REPO, GITHUB_BRANCH, UMAMI_API, UMAMI_SITE } from '../_shared/tableau.js';
 
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     d.sante = Object.assign(d.sante || {}, {
       deploys: (runs as any).runs || [],
       deployError: (runs as any).error || null,
-      services: { resend: !!env('RESEND_API_KEY'), umami: !!env('UMAMI_API_KEY') && !(aud as any).error, github: !!(runs as any).runs },
+      services: { cle: SERVICE_KEY_KIND, resend: !!env('RESEND_API_KEY'), umami: !!env('UMAMI_API_KEY') && !(aud as any).error, github: !!(runs as any).runs },
     });
     d.audience = aud;
     return reply(200, d);

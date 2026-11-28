@@ -296,7 +296,7 @@
             equipe: db.rows.filter((l) => l.__table === 'order_log' && l.action !== 'payée').sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25).map((l) => ({ at: l.at, actor: l.actor, action: l.action, ref: ((orders.find((o) => o.id === l.order_id)) || {}).ref || '' })) },
           activite: { comptes: { total: Object.keys(db.users).length, d7: Object.keys(db.users).length }, oeuvres: { total: works.length, d7: works.length }, partages: { actifs: 0, recus7: 0 }, stockage: { bytes: 0, files: Object.keys(db.files).length }, byDay: days.map((d) => ({ d, comptes: 0, oeuvres: 0 })) },
           audience: { error: 'Audience non branchée : ajoutez la clé UMAMI_API_KEY dans les secrets Supabase (voir docs/TABLEAU-DE-BORD.md).' },
-          sante: { deploys: [], deployError: 'api.github.com : 404', erreurs24: 1, erreurs: [{ at: new Date().toISOString(), fn: 'partage', message: '<b>boom</b>' }], emails: [], services: { resend: false, umami: false, github: false } },
+          sante: { deploys: [], deployError: 'api.github.com : 404', erreurs24: 1, erreurs: [{ at: new Date().toISOString(), fn: 'partage', message: '<b>boom</b>' }], emails: [], services: { cle: 'legacy', resend: false, umami: false, github: false } },
         });
       }
       if (name !== 'commande') return fnError('fonction inconnue');

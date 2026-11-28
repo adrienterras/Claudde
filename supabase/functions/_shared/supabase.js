@@ -3,10 +3,15 @@
 const env = (k) => (globalThis.Deno ? Deno.env.get(k) : undefined) || '';
 
 export const SUPABASE_URL = env('SUPABASE_URL');
-// clé serveur : l'ancienne (service_role, un JWT) ou la nouvelle (sb_secret_…, liste JSON)
-export const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY') || (() => {
+// clé serveur : la nouvelle (sb_secret_…, liste JSON fournie aux fonctions) d'abord ; l'ancienne
+// (service_role, un JWT) seulement à défaut. Les anciennes clés peuvent alors être désactivées dans
+// Supabase (Settings → API Keys → Legacy API keys) sans arrêter les fonctions.
+const SECRET_KEY = (() => {
   try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}'); return k.default || Object.values(k)[0] || ''; } catch (e) { return ''; }
 })();
+export const SERVICE_KEY = SECRET_KEY || env('SUPABASE_SERVICE_ROLE_KEY');
+// (pour le tableau de bord : quelle clé sert)
+export const SERVICE_KEY_KIND = SECRET_KEY ? 'secret' : SERVICE_KEY ? 'legacy' : '';
 
 const serverHeaders = (extra) => Object.assign(
   { apikey: SERVICE_KEY, 'Content-Type': 'application/json' },
