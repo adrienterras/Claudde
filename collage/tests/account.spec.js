@@ -141,11 +141,29 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#sheet-tabs .tab-more')).toBeHidden();
     await page.locator('#acc-head').click();
     await expect(page.locator('#acc-team')).toBeVisible();
-    await page.locator('#acc-guide').click();
+    // « Exporter l'œuvre » demande le format (les trois de l'étape Exporter) ; le panneau reste ouvert pendant
+    // la création, avec son avancement, et ne se retire que pour la fenêtre du fichier prêt
+    await expect(page.locator('#acc-fmt')).toBeHidden();
+    await page.locator('#acc-export').click();
+    await expect(page.locator('#acc-fmt [data-fmt]')).toHaveText(['JPEG', 'PNG', 'PDF à l’échelle']);
+    await page.locator('#acc-fmt [data-fmt="image/png"]').click();
+    await expect(page.locator('#account-section')).toBeVisible();
+    await expect(page.locator('#acc-team-busy')).toBeVisible();
+    await expect(page.locator('#acc-team-status')).not.toBeEmpty();
+    await expect(page.locator('#preview-title')).toHaveText('Votre image est prête', { timeout: 120000 });
+    await expect(page.locator('#preview-name')).toContainText('.png');
     await expect(page.locator('#account-section')).toBeHidden();
+    expect(await page.locator('#fmt').inputValue()).toBe('image/png');
+    await page.locator('#preview-close').click();
+    await page.locator('#acc-head').click();
+    await expect(page.locator('#acc-fmt')).toBeHidden();
+    await expect(page.locator('#acc-team-busy')).toBeHidden();
+    await page.locator('#acc-guide').click();
+    await expect(page.locator('#account-section')).toBeVisible();
     // (sur téléphone, le fichier prêt s'ouvre dans une fenêtre : un toucher l'enregistre)
     await expect(page.locator('#preview-title')).toHaveText('Votre fichier est prêt', { timeout: 120000 });
     await expect(page.locator('#preview-doc')).toContainText('.pdf');
+    await expect(page.locator('#account-section')).toBeHidden();
     // (l'équipe garde le clic droit sur l'œuvre)
     expect(await page.evaluate(() => { const c = document.querySelector('.stage canvas'); const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); c.dispatchEvent(e); return e.defaultPrevented; })).toBe(false);
     await ctx.close();

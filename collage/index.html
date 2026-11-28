@@ -433,8 +433,19 @@
         <!-- l'équipe (administrateur, rôle « tableau ») : exporter l'œuvre ouverte et son guide de découpe -->
         <div class="acc-team" id="acc-team" hidden>
           <p class="acc-team-title">Outils de l’équipe</p>
-          <button type="button" class="btn btn-wide" id="acc-export"><svg class="ico"><use href="#i-download"/></svg><span>Exporter l’œuvre</span></button>
+          <button type="button" class="btn btn-wide" id="acc-export" aria-expanded="false" aria-controls="acc-fmt"><svg class="ico"><use href="#i-download"/></svg><span>Exporter l’œuvre</span></button>
+          <!-- le format, demandé à chaque export (les mêmes que l'étape Exporter) -->
+          <div class="acc-fmt" id="acc-fmt" role="group" aria-label="Format du fichier" hidden>
+            <p class="hint">Quel format ?</p>
+            <div class="acc-fmt-btns">
+              <button type="button" class="btn" data-fmt="image/jpeg">JPEG</button>
+              <button type="button" class="btn" data-fmt="image/png">PNG</button>
+              <button type="button" class="btn" data-fmt="application/pdf">PDF à l’échelle</button>
+            </div>
+          </div>
           <button type="button" class="btn btn-wide" id="acc-guide"><svg class="ico"><use href="#i-guide"/></svg><span>Générer le guide de découpe</span></button>
+          <!-- la création en cours, ici même (le panneau reste ouvert) -->
+          <div class="acc-team-busy" id="acc-team-busy" hidden><p id="acc-team-status" class="hint" role="status"></p><span class="acc-team-bar" aria-hidden="true"><i></i></span></div>
           <p class="hint" id="acc-team-hint" hidden></p>
         </div>
         <div class="danger-zone">

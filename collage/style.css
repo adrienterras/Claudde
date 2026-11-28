@@ -530,6 +530,14 @@ body.stage-full .stage-cta { display: none; }
 .acc-team { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); display: grid; gap: 8px; }
 .acc-team-title { margin: 0; font-size: .78rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .acc-team .hint { margin: 0; }
+.acc-fmt { display: grid; gap: 6px; }
+.acc-fmt-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.acc-fmt-btns .btn { padding-left: 6px; padding-right: 6px; justify-content: center; }
+.acc-team-busy { display: grid; gap: 6px; }
+.acc-team-bar { position: relative; display: block; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
+.acc-team-bar i { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: 2px; background: var(--ink); animation: acc-team-run 1.2s ease-in-out infinite; }
+@keyframes acc-team-run { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .acc-team-bar i { animation: none; left: 0; width: 100%; opacity: .5; } }
 .order { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 0.84rem; }
 .order-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .order-status { font-size: 0.74rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); white-space: nowrap; }

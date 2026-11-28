@@ -5042,7 +5042,11 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     const el = $('save-status');
     el.textContent = text || '';
     el.hidden = !text;
+    if (text) teamSay(text);
   }
+  // (export ou guide lancé depuis le panneau du compte : l'avancement s'y lit aussi)
+  let teamBusy = false;
+  function teamSay(text) { if (teamBusy && $('acc-team-status')) $('acc-team-status').textContent = text; }
 
   // Comment enregistrer un fichier ici : demande du visualiseur Claude, téléchargement direct, ou aperçu.
   async function saveMode() {
@@ -5213,7 +5217,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     state.selected = null;
     render();
     try {
-      const res = await buildGuide(state.comp, (t) => { label.textContent = t; });
+      const res = await buildGuide(state.comp, (t) => { label.textContent = t; teamSay(t); });
       label.textContent = tr('Enregistrement…');
       const gname = exportFileName('pdf', tr('guide-de-creation'));
       if (await saveFile(res.blob, gname)) await recordExport(res.blob, gname);
@@ -6424,18 +6428,47 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     const staff = !!(A && A.enabled && A.canDashboard && A.canDashboard());
     if ($('acc-team')) $('acc-team').hidden = !staff;
   }
-  // les outils de l'équipe dans le panneau du compte : les boutons de l'étape Exporter (même format, mêmes
-  // réglages), pour l'œuvre ouverte ; le panneau se ferme pour laisser voir la progression
-  [['acc-export', 'export'], ['acc-guide', 'guide']].forEach(([from, to]) => {
-    if (!$(from)) return;
-    $(from).onclick = () => {
-      const hint = $('acc-team-hint');
-      if (!state.comp) { hint.textContent = tr('Ouvrez d’abord une œuvre dans l’atelier.'); hint.hidden = false; return; }
-      hint.hidden = true;
-      if (!$('account-section').hidden) $('acc-close').click();
-      $(to).click();
-    };
-  });
+  // les outils de l'équipe dans le panneau du compte, pour l'œuvre ouverte : exporter (le format est demandé
+  // à chaque fois, comme à l'étape Exporter, mêmes réglages) et le guide de découpe. Le panneau reste ouvert
+  // pendant la création, avec son avancement ; il ne se ferme que pour laisser voir le fichier prêt (sur
+  // téléphone, la fenêtre où un toucher l'enregistre)
+  const teamOpenWork = () => {
+    const hint = $('acc-team-hint');
+    if (!state.comp) { hint.textContent = tr('Ouvrez d’abord une œuvre dans l’atelier.'); hint.hidden = false; return false; }
+    hint.hidden = true;
+    return true;
+  };
+  const teamFmt = (open) => { if (!$('acc-fmt')) return; $('acc-fmt').hidden = !open; $('acc-export').setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  async function teamTask(run, first) {
+    if (teamBusy || !teamOpenWork()) return;
+    teamBusy = true;
+    teamFmt(false);
+    const btns = [...document.querySelectorAll('#acc-team button')];
+    btns.forEach((b) => { b.disabled = true; });
+    $('acc-team-status').textContent = first;
+    $('acc-team-busy').hidden = false;
+    try { await run(); } finally {
+      teamBusy = false;
+      btns.forEach((b) => { b.disabled = false; });
+      $('acc-team-busy').hidden = true;
+      const said = $('save-status').hidden ? '' : $('save-status').textContent;
+      if (said) { $('acc-team-hint').textContent = said; $('acc-team-hint').hidden = false; }
+      // le fichier prêt s'affiche dans sa fenêtre (sous le panneau) : le panneau se retire pour la laisser voir
+      if (!$('preview').hidden && !$('account-section').hidden) $('acc-close').click();
+    }
+  }
+  if ($('acc-export')) {
+    $('acc-export').onclick = () => { if (!teamOpenWork()) return; teamFmt($('acc-fmt').hidden); };
+    document.querySelectorAll('#acc-fmt [data-fmt]').forEach((b) => {
+      b.onclick = () => {
+        $('fmt').value = b.dataset.fmt;
+        $('fmt').dispatchEvent(new Event('change', { bubbles: true }));
+        saveStatus('');
+        teamTask(exportImage, b.dataset.fmt === 'application/pdf' ? tr('Assemblage du PDF…') : tr('Rendu de l’image…'));
+      };
+    });
+  }
+  if ($('acc-guide')) $('acc-guide').onclick = () => { saveStatus(''); teamTask(exportGuide, tr('Préparation du guide…')); };
   syncTeamTools();
   // (l'œuvre à l'écran : ni « Enregistrer l'image » au clic droit, ni image glissée vers le bureau, hors équipe)
   const ART = 'canvas, #scene-zoom img, #preview-img, .stage img';
