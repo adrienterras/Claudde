@@ -31,7 +31,7 @@ touch _site/.nojekyll
 # le HTTPS au navigateur (HSTS), ne jamais deviner le type d'un fichier.
 cat > _site/_headers <<'HEADERS'
 /*
-  Strict-Transport-Security: max-age=31536000
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: frame-ancestors 'self'
   X-Content-Type-Options: nosniff

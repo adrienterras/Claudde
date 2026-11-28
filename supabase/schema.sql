@@ -247,12 +247,15 @@ create policy "drawings: admin reads opened works" on storage.objects
 -- Limites côté serveur (16 novembre 2026) : la limite de 15 œuvres et la purge à 60 jours sont tenues
 -- par l'atelier ; le serveur pose en plus des plafonds larges, qu'un script ne peut pas contourner.
 -- Le compte administrateur (rôle) n'est pas plafonné en nombre : il rouvre en copie les œuvres des autres.
+-- (depuis le 28 novembre 2026 : seulement avec la double authentification, comme is_admin ; un mot de
+-- passe volé seul ne lève plus les plafonds)
 create or replace function public.has_admin_role()
 returns boolean
 language sql
 stable
 as $$
-  select coalesce((select auth.jwt() -> 'app_metadata' ->> 'atelier_role'), '') = 'admin';
+  select coalesce((select auth.jwt() -> 'app_metadata' ->> 'atelier_role'), '') = 'admin'
+     and coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2';
 $$;
 
 -- Taille des champs (NOT VALID : les lignes déjà en place ne sont pas revérifiées)
@@ -524,7 +527,8 @@ stable
 as $$
   select c.id, c.thumb from public.compositions c
   where public.is_staff() and c.id = any (p_ids)
-    and exists (select 1 from public.orders o, jsonb_array_elements(o.items) it where it ->> 'compId' = c.id::text);
+    and exists (select 1 from public.orders o, jsonb_array_elements(o.items) it
+      where it ->> 'compId' = c.id::text and o.status not in ('attente_paiement', 'abandonnee'));
 $$;
 revoke all on function public.staff_order_thumbs(uuid[]) from public;
 revoke execute on function public.staff_order_thumbs(uuid[]) from anon;

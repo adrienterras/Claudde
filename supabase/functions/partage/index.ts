@@ -9,7 +9,7 @@
 // Recevoir n'est possible que dans la limite de place du compte (3 Go, 5 000 fichiers, comme ses propres
 // envois) et 10 fois par heure. La clé serveur ne sert qu'ici, jamais dans le navigateur.
 import { ORIGINS } from '../_shared/commande.js';
-import { rest, userOf, replier, authUser, storageCopy, storageRemove } from '../_shared/supabase.js';
+import { rest, userOf, adminOf, replier, authUser, storageCopy, storageRemove } from '../_shared/supabase.js';
 import { shareValid, shareReusable, newShare, receivedCopy, TOKEN_RE } from '../_shared/partage.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
 
@@ -68,7 +68,8 @@ Deno.serve(async (req) => {
     if (had) return reply(200, { id: had.id, again: true });
     // la place dans Mes œuvres
     const mine = (await rest('GET', `compositions?user_id=eq.${user.id}&meta->>cart=is.null&meta->>ordered=is.null&meta->>draft=is.null&select=name`)) || [];
-    const admin = !!(user.app_metadata && user.app_metadata.atelier_role === 'admin'); // (sans limite, comme dans l'atelier)
+    // (l'administrateur, connecté avec la double authentification : sans limite, comme dans la base)
+    const admin = !!(user.app_metadata && user.app_metadata.atelier_role === 'admin' && await adminOf(req));
     if (!admin && mine.filter((r) => !ORDER_NAME.test(r.name || '')).length >= WORK_MAX) {
       return reply(409, { error: `votre compte a déjà ${WORK_MAX} œuvres : supprimez-en une dans Mes œuvres pour recevoir celle-ci` });
     }

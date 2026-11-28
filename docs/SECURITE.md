@@ -347,13 +347,18 @@ bibliothèques récentes (jsPDF 4.2.1, supabase-js 2.117.2, tesseract.js 7.0.0 ;
   (avec renonciation au droit de rétractation à l'achat), ou ne rembourser que le physique.
 - **Export côté navigateur** : le fichier HD et le guide sont produits dans le navigateur ; le masquage
   pour les clients se contourne (console). Limite commerciale acceptée, ou filigrane / production serveur.
-- Faibles : rôle `admin` sans aal2 accepté pour lever les quotas (`has_admin_role`) ; `staff_order_thumbs`
-  accepte aussi les commandes non payées ; HSTS sans `includeSubDomains`.
 
-À faire par l'éditeur (toujours ouvert) : faire tourner la clé `service_role` (présente une semaine dans un
-workflow en octobre) puis supprimer le secret `SUPABASE_SERVICE_ROLE_KEY` du dépôt ; limiter l'environnement
-GitHub `production` à la branche publiée et y mettre les trois clés de publication. Fait le 28 novembre :
-règle GitHub « Production » (ni force-push ni suppression de la branche), limites de débit Supabase vérifiées.
+Points faibles corrigés le même soir : l'exception des quotas de l'administrateur (`has_admin_role`, et
+la fonction « partage ») exige la double authentification ; `staff_order_thumbs` ne montre que les vignettes
+des commandes payées ; HSTS avec `includeSubDomains` (`deploy/preparer-site.sh`).
+
+Fait par l'éditeur le 28 novembre : anciennes clés Supabase (JWT `anon` et `service_role`, dont celle
+exposée en octobre) désactivées — les fonctions prennent la nouvelle clé secrète (`SUPABASE_SECRET_KEYS`,
+le tableau de bord dit laquelle sert) et le site la clé publique `sb_publishable` ; secret
+`SUPABASE_SERVICE_ROLE_KEY` absent du dépôt ; règle GitHub « Production » (ni force-push ni suppression de
+la branche) ; limites de débit Supabase vérifiées. Facultatif : ranger les trois clés de publication dans
+l'environnement GitHub `production` limité à la branche publiée (utile le jour où d'autres auront accès au
+dépôt ; le workflow utilise déjà cet environnement).
 
 ## Rejouer l'audit
 
