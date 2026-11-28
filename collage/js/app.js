@@ -8961,7 +8961,8 @@ Réponds uniquement avec ce JSON :
   }
   function saveCart(items) { try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch (e) { /* stockage plein */ } renderCartButton(); }
   // images dont le panier a besoin (à ne pas effacer avec le brouillon)
-  const cartRefs = () => new Set(loadCart().flatMap((it) => it.refs || []));
+  // (les images des articles et leur guide de découpe : le ménage des fichiers de l'appareil n'y touche pas)
+  const cartRefs = () => new Set(loadCart().flatMap((it) => (it.refs || []).concat(it.guideRef ? [it.guideRef] : [])));
   function renderCartButton() {
     const n = loadCart().reduce((s, it) => s + it.qty, 0);
     document.querySelectorAll('.cart-btn').forEach((b) => {
