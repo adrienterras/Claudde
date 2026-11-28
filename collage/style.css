@@ -1404,7 +1404,8 @@ body.stage-full .scene-open { display: none; }
 .saved .saved-rename { width: 100%; max-width: 100%; font: inherit; font-weight: 600; font-size: 0.86rem; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .saved:hover { border-color: var(--accent); }
 .saved img { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; background: var(--wall); }
-.saved .saved-name { margin: 0; font-weight: 600; font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (le nom en entier, sur plusieurs lignes au besoin ; l'étiquette « commandée », « en cours »… passe à la ligne si elle ne tient pas) */
+.saved .saved-name { margin: 0; font-weight: 600; font-size: 0.86rem; overflow-wrap: anywhere; }
 .saved .saved-meta { margin: 2px 0 0; color: var(--muted); font-size: 0.72rem; }
 .saved .saved-meta .saved-mode { color: var(--ink-2); font-weight: 600; }
 .saved .saved-del { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 6px; border-radius: 999px; }
@@ -1412,8 +1413,8 @@ body.stage-full .scene-open { display: none; }
 
 /* l'œuvre affichée, en tête ; « en cours », « commandée », « sur cet appareil » (pas encore dans le compte) */
 .saved.current { border-color: var(--accent); background: var(--accent-soft); }
-.saved .saved-name:has(.saved-tag) { display: flex; align-items: center; gap: 6px; }
-.saved .saved-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.saved .saved-name:has(.saved-tag) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.saved .saved-name > span { min-width: 0; }
 .saved .saved-tag { flex: none; display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 0.64rem; font-weight: 600; letter-spacing: .02em; vertical-align: middle; }
 .saved .saved-tag.on { border-color: var(--accent); color: var(--accent); }
 /* l'œuvre affichée a changé sur un autre appareil : bandeau en haut de la scène */

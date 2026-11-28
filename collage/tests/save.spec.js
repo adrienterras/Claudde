@@ -149,6 +149,15 @@ test.describe('Mes œuvres', () => {
     await page.waitForFunction(() => window.AtelierGribouille && AtelierGribouille.state.comp && document.getElementById('progress').hidden, null, { timeout: 120000 });
     await expect(page.locator('#saved-list .saved.current .saved-name')).toContainText('Les vacances à la mer');
     expect(await page.evaluate(() => AtelierGribouille.state.workName)).toBe('Les vacances à la mer');
+    // un nom long s'affiche en entier dans la liste (sur plusieurs lignes), jamais coupé par « … »
+    await openStep(page, 'saved-section');
+    await page.locator('#saved-list .saved.current .saved-ren').click();
+    const long = 'Le grand tableau des vacances à la mer avec mamie et les cousins, été 2026';
+    await page.locator('#saved-list .saved.current .saved-rename').fill(long);
+    await page.locator('#saved-list .saved.current .saved-rename').press('Enter');
+    const name = page.locator('#saved-list .saved.current .saved-name');
+    await expect(name).toContainText(long);
+    expect(await name.evaluate((el) => { const sp = el.querySelector('span') || el; const cs = getComputedStyle(sp); return { clipped: sp.scrollWidth > sp.clientWidth + 1, ellipsis: cs.textOverflow === 'ellipsis' && cs.whiteSpace === 'nowrap', lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || '16')) }; })).toEqual(expect.objectContaining({ clipped: false, ellipsis: false }));
   });
 
   test('figer : la version figée ne bouge plus quand l’œuvre en cours change, et se rouvre en copie', async ({ app }) => {
