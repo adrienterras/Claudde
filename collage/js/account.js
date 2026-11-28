@@ -55,6 +55,8 @@
       [/Email not confirmed/i, tr('Confirmez d’abord votre e-mail : un lien vous a été envoyé.')],
       [/User already registered/i, tr('Un compte existe déjà avec cet e-mail. Connectez-vous, ou utilisez « mot de passe oublié ».')],
       [/Password should be at least (\d+)/i, tr('Le mot de passe doit faire au moins $1 caractères.')],
+      [/at least one character of each/i, tr('Le mot de passe doit contenir une minuscule, une majuscule, un chiffre et un symbole (! ? - _ . @ #…).')],
+      [/known to be weak|easy to guess|pwned|leaked/i, tr('Ce mot de passe figure dans des listes de mots de passe piratés : choisissez-en un autre.')],
       [/rate limit|too many requests/i, tr('Trop de tentatives : patientez une minute.')],
       [/Unable to validate email|invalid format/i, tr('Cette adresse e-mail ne semble pas valide.')],
       [/same password/i, tr('Choisissez un mot de passe différent de l’actuel.')],
@@ -68,16 +70,22 @@
   }
 
   // ---------- Règle de mot de passe ----------
-  // 10 caractères au moins, trois familles sur quatre (minuscules, majuscules, chiffres, symboles),
-  // pas un mot de passe trop courant, pas de répétition d'un seul caractère, sans l'e-mail ni le nom.
+  // 10 caractères au moins, les quatre familles (minuscules, majuscules, chiffres, symboles), pas un
+  // mot de passe trop courant, pas de répétition d'un seul caractère, sans l'e-mail ni le nom. Même règle
+  // que Supabase (Authentication → Email : 10 caractères, « Lowercase, uppercase letters, digits and
+  // symbols ») : les symboles sont ceux qu'il compte (une lettre accentuée ou une espace n'en est pas un),
+  // sinon le site accepterait un mot de passe que le serveur refuse à l'inscription.
   const COMMON = ['password', 'motdepasse', 'azerty', 'qwerty', 'bonjour', 'soleil', 'chocolat', 'marseille', 'doudou', 'loulou', 'gribouille', 'atelier', 'abc', '123', 'iloveyou', 'welcome', 'admin', 'letmein', 'dragon', 'monkey', 'football', 'princesse', 'maman', 'papa'];
   const PASSWORD_MIN = 10;
+  const PASSWORD_SYMBOLS = /[!@#$%^&*()_+\-=[\]{};'\\:"|<>?,./`~]/;
+  // (noms traduits au moment de la vérification : la langue peut changer en cours de visite)
+  const passwordFamilies = () => [[/[a-z]/, tr('une minuscule')], [/[A-Z]/, tr('une majuscule')], [/[0-9]/, tr('un chiffre')], [PASSWORD_SYMBOLS, tr('un symbole (! ? - _ . @ #…)')]];
   function checkPassword(pw, ctx) {
     pw = pw || '';
     const problems = [];
     if (pw.length < PASSWORD_MIN) problems.push(tr`au moins ${PASSWORD_MIN} caractères (${pw.length} pour l’instant)`);
-    const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(pw)).length;
-    if (classes < 3) problems.push(tr('mélanger au moins trois familles : minuscules, majuscules, chiffres, symboles'));
+    const missing = passwordFamilies().filter(([re]) => !re.test(pw)).map(([, name]) => name);
+    if (missing.length) problems.push(tr`ajouter ${missing.join(', ')}`);
     const low = pw.toLowerCase();
     if (/^(.)\1+$/.test(pw) || /^(0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef)/.test(low)) problems.push(tr('éviter les suites et répétitions'));
     if (COMMON.some((w) => low.includes(w) && w.length >= 4 && pw.length < w.length + 6)) problems.push(tr('éviter les mots de passe trop courants'));

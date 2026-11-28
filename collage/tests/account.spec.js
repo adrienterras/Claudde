@@ -167,6 +167,14 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#auth-meter .pw-label')).toHaveText('Faible');
     await page.locator('#auth-submit').click();
     await expect(page.locator('#acc-status')).toContainText('trop faible');
+    // les quatre familles, comme Supabase (sans symbole, ou avec une lettre accentuée pour seul « symbole ») :
+    // le site ne laisse pas passer un mot de passe que le serveur refuserait
+    for (const pw of ['RougeSoleil2026', 'RougeSoleilé2026']) {
+      await page.fill('#auth-password', pw);
+      await page.locator('#auth-submit').click();
+      await expect(page.locator('#acc-status')).toContainText('un symbole');
+    }
+    expect(await page.evaluate(() => window.Account.checkPassword('rouge-soleil-42').problems.join(' '))).toContain('une majuscule');
     await page.fill('#auth-password', 'Rouge-Soleil-42');
     await expect(page.locator('#auth-meter .pw-label')).toHaveText(/Bon|Excellent/);
     await page.locator('#auth-submit').click();

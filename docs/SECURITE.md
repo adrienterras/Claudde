@@ -26,7 +26,8 @@ Supabase et GitHub (liste plus bas).
   utilisateurs connectés.
 - **Clés** : seule la clé publique (publishable) est dans le code, ce qui est son usage prévu.
   Aucune clé `service_role`, aucun mot de passe de base dans le dépôt ni dans l'historique.
-- **Mots de passe** : 10 caractères minimum, trois familles sur quatre, refus des suites, des mots
+- **Mots de passe** : 10 caractères minimum, les quatre familles (minuscules, majuscules, chiffres,
+  symboles, comptés comme Supabase), refus des suites, des mots
   courants et de l'e-mail ou du nom ; confirmation d'e-mail activée.
 - **PDF importés** : pdf.js 3.11 avec `isEvalSupported: false`, ce qui neutralise CVE-2024-4367
   (exécution de script par une police malveillante).
@@ -51,20 +52,24 @@ Supabase et GitHub (liste plus bas).
   sortants ne transmettent plus l'URL complète.
 - **Workflow de tests** : permissions explicitement limitées à la lecture.
 
-## À faire dans les tableaux de bord (non vérifiable depuis le code)
+## Réglages des tableaux de bord
 
-1. **Supabase → Authentication → URL Configuration** : Site URL `https://ateliergribouille.art`
-   et liste des redirections limitée à `https://ateliergribouille.art/**`. C'est ce qui empêche un
-   lien de connexion ou de réinitialisation de renvoyer ailleurs.
-2. **Supabase → Authentication → Providers → Email** : longueur minimale 10 et caractères requis,
-   pour que la règle du navigateur soit aussi appliquée côté serveur. Vérifier que les limites de
-   débit (rate limits) par défaut sont actives.
-3. **Supabase → Authentication → Attack protection** : activer la protection contre les mots de
-   passe fuités (HaveIBeenPwned) si le plan le permet.
-4. **GitHub** : authentification à deux facteurs sur le compte, protection de la branche
-   déployée (pas de force-push), et revue des accès au dépôt.
-5. **Spaceship** (DNS et domaine) et **Umami** : deux facteurs activés. Un DNS compromis
-   redirigerait tout le site.
+Faits le 28 novembre 2026 (vérifiés sur captures d'écran) :
+- **Supabase → Authentication → URL Configuration** : Site URL `https://ateliergribouille.art`, une
+  seule adresse de retour, `https://ateliergribouille.art/**`. Un lien de connexion ou de
+  réinitialisation ne peut pas renvoyer ailleurs.
+- **Supabase → Authentication → Sign In / Providers → Email** : 10 caractères minimum, « Lowercase,
+  uppercase letters, digits and symbols » (la même règle que le site, `checkPassword` dans
+  `collage/js/account.js`), refus des mots de passe fuités (HaveIBeenPwned), changement d'e-mail
+  confirmé des deux côtés.
+- **Spaceship** (domaine et DNS) et **GitHub** : double authentification par application (Google
+  Authenticator, sauvegardée dans le compte Google) ; GitHub a aussi une passkey.
+
+Restent à faire :
+1. **Supabase → Authentication → Rate Limits** : vérifier que les limites par défaut sont actives.
+2. **GitHub** : protection de la branche déployée (pas de force-push), revue des accès au dépôt.
+3. **Umami** : mot de passe unique ; double authentification conseillée, sans urgence (le compte ne
+   donne accès qu'aux statistiques anonymes, pas au site).
 6. **Quotas** : aucun plafond par utilisateur sur le nombre de fichiers stockés. Surveiller
    l'usage du bucket (1 Go sur l'offre gratuite) et, si besoin, limiter le nombre de compositions
    par compte via une politique ou un déclencheur.
