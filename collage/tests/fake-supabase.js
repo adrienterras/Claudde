@@ -3,8 +3,8 @@
 (function () {
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-  const db = { users: load('fake.users', {}), rows: load('fake.rows', []), files: load('fake.files', {}), session: load('fake.session', null) };
-  const persist = () => { save('fake.users', db.users); save('fake.rows', db.rows); save('fake.files', db.files); save('fake.session', db.session); };
+  const db = { users: load('fake.users', {}), rows: load('fake.rows', []), files: load('fake.files', {}), session: load('fake.session', null), usage: load('fake.usage', []) };
+  const persist = () => { save('fake.users', db.users); save('fake.rows', db.rows); save('fake.files', db.files); save('fake.session', db.session); save('fake.usage', db.usage); };
   const listeners = [];
   const emit = (ev) => { listeners.forEach((fn) => fn(ev, db.session)); };
   // (aal : niveau d'authentification du jeton ; aal2 après le code de la double authentification)
@@ -157,6 +157,14 @@
   const logOrder = (orderId, actor, action) => { db.rows.push({ __table: 'order_log', id: 'l-' + Math.random().toString(36).slice(2, 10), order_id: orderId, at: new Date(Date.now() + db.rows.length).toISOString(), actor, action }); persist(); };
   const rpc = (name, args) => {
     if (name === 'is_admin') return ok(isAdm(db.session && db.session.user));
+    // (les compteurs anonymes : ouverts à tous, un nombre par jour et par sorte)
+    if (name === 'count_usage') {
+      if (!['oeuvre_sans', 'oeuvre_avec', 'panier'].includes(args.p_kind)) return ok(null);
+      const d = new Date().toISOString().slice(0, 10);
+      const row = db.usage.find((r) => r.d === d && r.kind === args.p_kind);
+      if (row) row.n++; else db.usage.push({ d, kind: args.p_kind, n: 1 });
+      persist(); return ok(null);
+    }
     if (name === 'order_log_hd') {
       const u = db.session && db.session.user;
       if (!isStaff(u)) return ko('réservé à l’équipe');
@@ -297,6 +305,9 @@
             aPreparer: orders.filter((o) => o.status === 'payee').map((o) => ({ ref: o.ref, total_cents: o.total_cents, paid_at: o.paid_at, delivery: o.delivery, client: (o.shipping && o.shipping.name) || '', articles: (o.items || []).length })),
             equipe: db.rows.filter((l) => l.__table === 'order_log' && l.action !== 'payée').sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 25).map((l) => ({ at: l.at, actor: l.actor, action: l.action, ref: ((orders.find((o) => o.id === l.order_id)) || {}).ref || '' })) },
           activite: { comptes: { total: Object.keys(db.users).length, d7: Object.keys(db.users).length }, oeuvres: { total: works.length, d7: works.length }, partages: { actifs: 0, recus7: 0 }, stockage: { bytes: 0, files: Object.keys(db.files).length }, byDay: days.map((d) => ({ d, comptes: 0, oeuvres: 0 })),
+            usage: (() => { const sumOf = (k) => db.usage.filter((r) => r.kind === k).reduce((a, r) => a + r.n, 0);
+              return { sans: { d7: sumOf('oeuvre_sans'), d30: sumOf('oeuvre_sans') }, avec: { d7: sumOf('oeuvre_avec'), d30: sumOf('oeuvre_avec') }, byDay: days.map((d) => ({ d, sans: (db.usage.find((r) => r.kind === 'oeuvre_sans' && r.d === d) || {}).n || 0 })),
+                parcours: [{ label: 'Œuvres créées sans compte', n: sumOf('oeuvre_sans') }, { label: 'Comptes créés', n: Object.keys(db.users).length }, { label: 'Ajouts au panier', n: sumOf('panier') }, { label: 'Commandes payées', n: paid.length }] }; })(),
             adresses: u.app_metadata.atelier_role === 'admin', derniers: u.app_metadata.atelier_role === 'admin' ? Object.values(db.users).map((x) => ({ email: x.email, at: x.created_at || new Date().toISOString(), via: 'email', confirme: true })).reverse() : undefined },
           audience: { error: 'Audience non branchée : ajoutez la clé UMAMI_API_KEY dans les secrets Supabase (voir docs/TABLEAU-DE-BORD.md).' },
           sante: { deploys: [], deployError: 'api.github.com : 404', erreurs24: 1, erreurs: [{ at: new Date().toISOString(), fn: 'partage', message: '<b>boom</b>' }], emails: [], nettoyage: { at: new Date().toISOString(), message: '12 fichiers inutilisés effacés (310 Mo libérés)' }, services: { cle: 'legacy', resend: false, umami: false, github: false } },

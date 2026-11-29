@@ -908,8 +908,15 @@
     if (still && still.length) throw new Error(tr('le serveur a refusé la suppression'));
   }
 
+  // un compteur anonyme pour le tableau de bord (œuvre créée, ajout au panier : voir count_usage dans
+  // schema.sql) ; rien d'autre n'est envoyé, et une panne n'empêche rien
+  function countUsage(kind) {
+    if (!client) return;
+    try { Promise.resolve(client.rpc('count_usage', { p_kind: kind })).catch(() => {}); } catch (e) { /* ignoré */ }
+  }
+
   window.Account = {
-    enabled, init,
+    enabled, init, countUsage,
     onChange: (fn) => listeners.push(fn),
     user: () => user, displayName, providerOf, isRecovering: () => recovering,
     signInWith, signInEmail, signUpEmail, magicLink, resetPassword, updatePassword, updateProfile, updateEmail, signOut, deleteAccount,

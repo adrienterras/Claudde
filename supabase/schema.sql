@@ -391,6 +391,32 @@ revoke all on public.site_events from anon, authenticated;
 create index if not exists compositions_works_idx on public.compositions (created_at)
   where meta ->> 'cart' is null and meta ->> 'draft' is null;
 create index if not exists compositions_created_idx on public.compositions (created_at);
+-- Compteurs d'usage anonymes (29 novembre 2026) : le nombre, par jour, d'œuvres créées dans l'atelier
+-- sans compte et avec un compte, et d'ajouts au panier. Rien d'autre : ni personne, ni adresse, ni
+-- œuvre (une œuvre faite sans compte reste dans le navigateur du visiteur). L'atelier appelle
+-- count_usage, ouvert à tous ; la table n'est lisible que par admin_dashboard. 100 000 par jour au plus.
+create table if not exists public.usage_daily (
+  d date not null,
+  kind text not null check (kind in ('oeuvre_sans', 'oeuvre_avec', 'panier')),
+  n integer not null default 0,
+  primary key (d, kind)
+);
+alter table public.usage_daily enable row level security;
+revoke all on public.usage_daily from anon, authenticated;
+create or replace function public.count_usage(p_kind text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.usage_daily (d, kind, n)
+  select (now() at time zone 'Europe/Paris')::date, p_kind, 1
+  where p_kind in ('oeuvre_sans', 'oeuvre_avec', 'panier')
+  on conflict (d, kind) do update set n = public.usage_daily.n + 1 where public.usage_daily.n < 100000;
+$$;
+revoke all on function public.count_usage(text) from public;
+grant execute on function public.count_usage(text) to anon, authenticated;
+
 create or replace function public.admin_dashboard()
 returns jsonb
 language plpgsql
@@ -403,6 +429,7 @@ declare
   out jsonb;
 begin
   delete from public.site_events where at < now() - interval '30 days';
+  delete from public.usage_daily where d < today - 400;
   with days as (
     select (today - g)::date as d from generate_series(0, 29) as g
   ),
@@ -454,7 +481,20 @@ begin
       'byDay', (select jsonb_agg(jsonb_build_object('d', days.d, 'comptes', coalesce(u.n, 0), 'oeuvres', coalesce(w.n, 0)) order by days.d)
                 from days
                 left join (select (created_at at time zone 'Europe/Paris')::date as d, count(*) as n from auth.users group by 1) u on u.d = days.d
-                left join (select (created_at at time zone 'Europe/Paris')::date as d, count(*) as n from works group by 1) w on w.d = days.d)
+                left join (select (created_at at time zone 'Europe/Paris')::date as d, count(*) as n from works group by 1) w on w.d = days.d),
+      -- les œuvres créées dans l'atelier, avec ou sans compte, et le parcours sur 30 jours (count_usage)
+      'usage', jsonb_build_object(
+        'sans', jsonb_build_object('d7', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_sans' and d > today - 7),
+                                   'd30', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_sans' and d > today - 30)),
+        'avec', jsonb_build_object('d7', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_avec' and d > today - 7),
+                                   'd30', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_avec' and d > today - 30)),
+        'byDay', (select jsonb_agg(jsonb_build_object('d', days.d, 'sans', coalesce(x.n, 0)) order by days.d)
+                  from days left join public.usage_daily x on x.d = days.d and x.kind = 'oeuvre_sans'),
+        'parcours', jsonb_build_array(
+          jsonb_build_object('label', 'Œuvres créées sans compte', 'n', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_sans' and d > today - 30)),
+          jsonb_build_object('label', 'Comptes créés', 'n', (select count(*) from auth.users where created_at > now() - interval '30 days')),
+          jsonb_build_object('label', 'Ajouts au panier', 'n', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'panier' and d > today - 30)),
+          jsonb_build_object('label', 'Commandes payées', 'n', (select count(*) from paid where d > today - 30))))
     ),
     'sante', jsonb_build_object(
       'erreurs24', (select count(*) from public.site_events where kind = 'erreur' and at > now() - interval '24 hours'),

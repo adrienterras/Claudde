@@ -436,6 +436,8 @@ test.describe('Comptes utilisateurs', () => {
     await page.waitForFunction((id) => window.__fake.db.rows.some((r) => r.id === id && r.meta.work && r.meta.drawings.length === 4), w1);
     // chaque dessin : son image, sa page de travail et (dessins découpés) la planche de ses masques, dans le dossier de l'œuvre ;
     // page-two.png donne deux dessins, qui partagent son image (envoyée une fois)
+    // (le compteur anonyme du tableau de bord : une œuvre créée avec un compte)
+    expect(await page.evaluate(() => window.__fake.db.usage.map((u) => [u.kind, u.n]))).toEqual([['oeuvre_avec', 1]]);
     const up1 = await page.evaluate((id) => window.__fake.calls.filter((c) => c[0] === 'upload').map((c) => c[1].split('/')[1] === id), w1);
     expect(up1.length).toBe(10);
     expect(up1.every(Boolean)).toBe(true);
@@ -781,6 +783,7 @@ test.describe('Comptes utilisateurs', () => {
     await page.locator('#cart-add-ok').click();
     await expect.poll(() => page.evaluate(() => window.__fake.db.rows.filter((r) => r.meta && r.meta.cart && r.meta.guide).length), { timeout: 120000 }).toBe(1);
     const cartRow = await page.evaluate(() => window.__fake.db.rows.find((r) => r.meta && r.meta.cart));
+    expect(await page.evaluate(() => (window.__fake.db.usage.find((u) => u.kind === 'panier') || {}).n)).toBe(1);
     expect(cartRow.meta.cart.product).toBe('guide');
     expect(cartRow.meta.guide).toBe(`${cartRow.user_id}/${cartRow.id}/guide.pdf`);
     expect(await page.evaluate((k) => atob(window.__fake.db.files[k]).slice(0, 4), cartRow.meta.guide)).toBe('%PDF');
@@ -1639,6 +1642,17 @@ test.describe('Comptes utilisateurs', () => {
     expect(await page.evaluate((id) => window.__fake.db.rows.filter((r) => r.id === id).length, id)).toBe(1);
   });
 
+  test('compteur anonyme : une œuvre créée sans compte est comptée une fois, sans rien d’elle', async ({ acc }) => {
+    const { page } = acc;
+    await page.setInputFiles('#file', ['page-two.png'].map(fixture));
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length === 2 && AtelierGribouille.state.comp && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    await waitDraft(page, 2);
+    await page.evaluate(() => AtelierGribouille.selectProposal(1));
+    await page.waitForTimeout(3500);
+    expect(await page.evaluate(() => window.__fake.db.usage.map((u) => [u.kind, u.n]))).toEqual([['oeuvre_sans', 1]]);
+    expect(await page.evaluate(() => window.__fake.db.rows.length)).toBe(0); // (rien de l'œuvre n'est parti)
+  });
+
   test('tableau de bord : fermé sans compte, à un compte ordinaire et sans la double authentification ; l’administrateur voit ventes, activité, santé', async ({ acc }) => {
     const { page } = acc;
     // sans session : se connecter
@@ -1695,6 +1709,10 @@ test.describe('Comptes utilisateurs', () => {
     await expect(body.locator('#tb-ventes .tb-list:not(.tb-team)')).toContainText('Chronopost express');
     await expect(body.locator('#tb-ventes .tb-chart svg rect')).toHaveCount(30);
     await expect(body.locator('#tb-activite .tb-tile').first()).toContainText('2');
+    // les œuvres créées dans l'atelier (compteurs anonymes) et le parcours
+    await expect(body.locator('#tb-activite')).toContainText('Œuvres créées dans l’atelier');
+    await expect(body.locator('#tb-activite .tb-funnel')).toContainText('Œuvres créées sans compte');
+    await expect(body.locator('#tb-activite .tb-funnel')).toContainText('Commandes payées');
     // les adresses des comptes créés (l'administrateur seulement)
     await expect(body.locator('#tb-activite .tb-accounts')).toContainText('lou@example.org');
     await expect(body.locator('#tb-activite .tb-accounts')).toContainText('admin@example.org');

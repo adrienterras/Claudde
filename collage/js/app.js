@@ -6958,7 +6958,10 @@ Réponds uniquement avec ce JSON :
       if (!state.workId) {
         state.workId = newWorkId(); state.workName = state.workName || defaultWorkName(); lsSet(NEW_KEY, null);
         // (un compteur anonyme pour le tableau de bord, sans rien de l'œuvre : une œuvre neuve, pas la copie d'une autre)
-        if (!fromCopy) window.Atelier.track(signedIn() ? 'Œuvre créée avec compte' : 'Œuvre créée sans compte');
+        if (!fromCopy) {
+          window.Atelier.track(signedIn() ? 'Œuvre créée avec compte' : 'Œuvre créée sans compte');
+          if (window.Account && window.Account.countUsage) window.Account.countUsage(signedIn() ? 'oeuvre_avec' : 'oeuvre_sans');
+        }
       }
       Object.assign(rec, { id: DRAFT_ID, workId: state.workId, workName: state.workName, print, device: phone() ? 'phone' : 'computer' });
       if (state.workBaseline) { state.workBaseline = false; state.workPrint = print; }
@@ -9313,6 +9316,7 @@ Réponds uniquement avec ce JSON :
       items.push(it);
       saveCart(items);
       if (it.guideRef) pendingRefs.delete(it.guideRef); // (désormais gardé par le panier : cartRefs)
+      if (window.Account && window.Account.countUsage) window.Account.countUsage('panier');
       window.Atelier.track('Panier', { produit: it.product === 'print' ? `${it.finish} ${it.size}` : it.product });
       closeModal($('cart-add'));
       openCart(tr`« ${it.title} » est dans votre panier.`);

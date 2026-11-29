@@ -36,11 +36,14 @@ tableau de bord (temps réel).
   `Inscription` (via e-mail ou Google), `Panier`, `Commande`, et `Œuvre créée sans compte` /
   `Œuvre créée avec compte` (une fois par œuvre neuve, ni l'exemple ni une copie). Ils apparaissent
   dans l'onglet **Events** d'Umami, avec leurs propriétés.
-- Le tableau de bord du site (rubrique Audience) en tire « Œuvres créées dans l'atelier » (sans et
-  avec compte, 7 et 30 jours, par jour) et un parcours sur 30 jours (œuvres créées sans compte,
-  comptes créés, ajouts au panier, commandes) : des nombres d'événements, sans suivre personne. Une
-  œuvre faite sans compte reste dans le navigateur du visiteur : elle n'est jamais envoyée ni vue.
-- Rien n'est envoyé depuis `localhost`, les tests ni l'artefact de démonstration.
+- Ces deux compteurs, et les ajouts au panier, sont aussi comptés par la base du site (fonction
+  `count_usage`, table `usage_daily` : un nombre par jour, rien d'autre), car l'offre gratuite
+  d'Umami ne donne pas accès à ses chiffres par API. Le tableau de bord du site (rubrique Activité)
+  en tire « Œuvres créées dans l'atelier » (sans et avec compte, 7 et 30 jours, par jour) et un
+  parcours sur 30 jours (œuvres créées sans compte, comptes créés, ajouts au panier, commandes
+  payées) : des totaux, sans suivre personne. Une œuvre faite sans compte reste dans le navigateur
+  du visiteur : elle n'est jamais envoyée ni vue.
+- Rien n'est envoyé à Umami depuis `localhost`, les tests ni l'artefact de démonstration.
 
 ## Désactiver ou changer d'outil
 

@@ -7,7 +7,7 @@ import { ORIGINS } from '../_shared/commande.js';
 import { rest, dashboardOf, replier, storageDelete, SERVICE_KEY_KIND } from '../_shared/supabase.js';
 import { lastCleanup, cleanupDue, cleanStorage } from '../_shared/nettoyage.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
-import { stripeMode, deploysOf, audienceOf, oeuvresOf, lastDays, GITHUB_REPO, GITHUB_BRANCH, UMAMI_API, UMAMI_SITE } from '../_shared/tableau.js';
+import { stripeMode, deploysOf, audienceOf, lastDays, GITHUB_REPO, GITHUB_BRANCH, UMAMI_API, UMAMI_SITE } from '../_shared/tableau.js';
 
 journalFrom('tableau-de-bord');
 const env = (k: string) => Deno.env.get(k) || '';
@@ -33,23 +33,19 @@ async function audience() {
   const now = Date.now(), d30 = now - 30 * 864e5, d7 = now - 7 * 864e5;
   const h = { 'x-umami-api-key': key, Accept: 'application/json' };
   const base = `${UMAMI_API}/websites/${site}`;
-  const metrics = async (types: string[], from: number, limit = 6) => {
+  const metrics = async (types: string[], from: number) => {
     for (const t of types) {
-      try { return await getJson(`${base}/metrics?startAt=${from}&endAt=${now}&type=${t}&limit=${limit}`, h); } catch (e) { /* type suivant (selon la version d'Umami) */ }
+      try { return await getJson(`${base}/metrics?startAt=${from}&endAt=${now}&type=${t}&limit=6`, h); } catch (e) { /* type suivant (selon la version d'Umami) */ }
     }
     return [];
   };
-  const [stats7, stats30, series, pages, sources, pays, ev7, ev30, evSeries] = await Promise.all([
+  const [stats7, stats30, series, pages, sources, pays] = await Promise.all([
     getJson(`${base}/stats?startAt=${d7}&endAt=${now}`, h),
     getJson(`${base}/stats?startAt=${d30}&endAt=${now}`, h),
     getJson(`${base}/pageviews?startAt=${d30}&endAt=${now}&unit=day&timezone=Europe%2FParis`, h).catch(() => null),
     metrics(['path', 'url'], d30), metrics(['referrer'], d30), metrics(['country'], d30),
-    // (les compteurs anonymes de l'atelier : œuvres créées, inscriptions, panier, commandes)
-    metrics(['event'], d7, 50), metrics(['event'], d30, 50),
-    getJson(`${base}/events/series?startAt=${d30}&endAt=${now}&unit=day&timezone=Europe%2FParis`, h).catch(() => null),
   ]);
-  const days = lastDays(new Date(now));
-  return Object.assign(audienceOf({ stats7, stats30, series, pages, sources, pays }, days), { oeuvres: oeuvresOf({ ev7, ev30, evSeries }, days) });
+  return audienceOf({ stats7, stats30, series, pages, sources, pays }, lastDays(new Date(now)));
 }
 
 Deno.serve(async (req) => {
