@@ -290,6 +290,8 @@ export async function send(to, mail, env = (k) => (globalThis.Deno ? Deno.env.ge
     return false;
   }
 }
+// (les morceaux de page, pour les autres e-mails de la boutique : le récapitulatif du matin, recap.js)
+export { page, para, btn, C, esc, fr, eur, SANS, SERIF };
 export const shopAddress = (env = (k) => (globalThis.Deno ? Deno.env.get(k) : undefined)) => env('ORDER_NOTIFY') || 'contact@ateliergribouille.art';
 // l'adresse du client : celle saisie à la page de paiement, sinon celle du compte
 export const customerAddress = (order) => (order.customer && order.customer.email) || order.email || null;
