@@ -68,6 +68,9 @@ Deno.serve(async (req) => {
       services: { cle: SERVICE_KEY_KIND, resend: !!env('RESEND_API_KEY'), umami: !!env('UMAMI_API_KEY') && !(aud as any).error, github: !!(runs as any).runs },
     });
     d.audience = aud;
+    // les adresses des comptes créés : à l'administrateur seulement (le rôle « tableau » voit les chiffres)
+    const admin = !!(reader.app_metadata && reader.app_metadata.atelier_role === 'admin');
+    if (d.activite) { if (!admin) delete d.activite.derniers; d.activite.adresses = admin; }
     // le nettoyage du stockage : une fois par jour au plus, après la réponse (le tableau ne l'attend pas)
     const last = await lastCleanup(rest).catch(() => null);
     d.sante.nettoyage = last;

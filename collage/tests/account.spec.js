@@ -1695,6 +1695,9 @@ test.describe('Comptes utilisateurs', () => {
     await expect(body.locator('#tb-ventes .tb-list:not(.tb-team)')).toContainText('Chronopost express');
     await expect(body.locator('#tb-ventes .tb-chart svg rect')).toHaveCount(30);
     await expect(body.locator('#tb-activite .tb-tile').first()).toContainText('2');
+    // les adresses des comptes créés (l'administrateur seulement)
+    await expect(body.locator('#tb-activite .tb-accounts')).toContainText('lou@example.org');
+    await expect(body.locator('#tb-activite .tb-accounts')).toContainText('admin@example.org');
     await expect(body.locator('#tb-audience')).toContainText('Audience non branchée');
     await expect(body.locator('#tb-sante')).toContainText('Mises en ligne illisibles');
     // (la clé serveur utilisée par les fonctions : l'ancienne tant que la nouvelle n'est pas là)
@@ -1742,6 +1745,8 @@ test.describe('Comptes utilisateurs', () => {
     await expect(body).toBeVisible();
     await expect(page.locator('#tb-gate')).toBeHidden();
     await expect(body.locator('#tb-ventes')).toBeVisible();
+    await expect(body.locator('#tb-activite')).toBeVisible();
+    await expect(body.locator('#tb-activite .tb-accounts')).toHaveCount(0); // (les adresses des comptes : l'administrateur seulement)
     // le lien vers la gestion des commandes (l'équipe y a droit aussi)
     await expect(body.locator('#tb-ventes .tb-more')).toHaveAttribute('href', 'gestion-commandes.html');
     // le menu du compte du site lui propose le tableau de bord

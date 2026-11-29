@@ -438,6 +438,12 @@ begin
     ),
     'activite', jsonb_build_object(
       'comptes', (select jsonb_build_object('total', count(*), 'd7', count(*) filter (where created_at > now() - interval '7 days')) from auth.users),
+      -- les comptes créés ces 30 derniers jours (50 au plus, les plus récents d'abord) : l'adresse, la date,
+      -- Google ou e-mail, adresse confirmée ou non (montrés à l'administrateur seulement : voir tableau-de-bord)
+      'derniers', coalesce((select jsonb_agg(jsonb_build_object('email', u.email, 'at', u.created_at,
+          'via', coalesce(u.raw_app_meta_data ->> 'provider', 'email'), 'confirme', u.email_confirmed_at is not null) order by u.created_at desc)
+        from (select email, created_at, raw_app_meta_data, email_confirmed_at from auth.users
+              where created_at > now() - interval '30 days' order by created_at desc limit 50) u), '[]'::jsonb),
       'oeuvres', (select jsonb_build_object('total', count(*), 'd7', count(*) filter (where created_at > now() - interval '7 days')) from works),
       'partages', jsonb_build_object(
         'actifs', (select count(*) from public.compositions c where c.meta -> 'share' ->> 'token' is not null

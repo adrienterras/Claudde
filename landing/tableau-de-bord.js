@@ -140,8 +140,17 @@ function activite(a) {
       ${tile('Stockage', bytes(a.stockage.bytes), plural(a.stockage.files, 'fichier', 'fichiers'))}
     </div>
     ${bars(a.byDay, 'comptes', 'Nouveaux comptes par jour')}
+    ${derniers(a)}
     ${bars(a.byDay, 'oeuvres', 'Œuvres enregistrées par jour')}
   </section>`;
+}
+// les comptes créés ces 30 derniers jours, avec leur adresse (administrateur seulement)
+function derniers(a) {
+  if (!a.adresses) return '';
+  if (!Array.isArray(a.derniers)) return '<p class="tb-sub">Derniers comptes créés</p><ul class="tb-list"><li class="empty">Exécutez la mise à jour du site (SQL) pour voir les adresses des comptes créés.</li></ul>';
+  const rows = a.derniers.map((u) => `<li><span>${esc(u.email || '(sans adresse)')}</span><span class="num">${u.via === 'google' ? 'Google' : 'E-mail'}${u.confirme ? '' : ' · non confirmée'}</span><small>${esc(when(u.at))}</small></li>`).join('')
+    || '<li class="empty">Aucun compte créé ces 30 derniers jours.</li>';
+  return `<p class="tb-sub">Derniers comptes créés, 30 jours${a.derniers.length >= 50 ? ' (les 50 plus récents)' : ''}</p><ul class="tb-list tb-accounts">${rows}</ul>`;
 }
 
 function audience(u) {
