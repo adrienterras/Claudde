@@ -136,7 +136,7 @@ export function recapEmail(r) {
     `Œuvres enregistrées hier : ${n(r.enregistrees)}`,
     `Comptes créés hier : ${n(r.comptes.n)}`,
     ...r.comptes.liste.map((c) => `- ${c.email} (${c.via}${c.confirme ? '' : ', non confirmée'})`),
-    ...r.equipe.map((l) => `- ${l.ref} ${l.what} (${l.who})`),
+    ...(r.equipe.length ? ['L’équipe, hier :', ...r.equipe.map((l) => `- ${l.ref} ${l.what} (${l.who})`)] : []),
     ...r.erreursHier.map((e) => `Erreur : ${e.message} (${e.fn})`),
     ...r.emailsHier.map((e) => `E-mail non parti : ${e.what} ${e.ref}`),
     ...(r.nettoyage ? [`Nettoyage du stockage : ${r.nettoyage}`] : []),
