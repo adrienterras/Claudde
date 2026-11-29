@@ -44,6 +44,7 @@ a.tb-watch-row:hover { background: var(--accent-soft); }
 .tb-sec > h2 { font-size: clamp(1.45rem, 2.6vw, 1.85rem); display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .tb-sec > h2 small { font-family: var(--f-body); font-size: .76rem; color: var(--muted); font-weight: 400; }
 .tb-sub { margin: 4px 0 0; font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.tb-sub small { margin-left: 6px; font-size: .9em; letter-spacing: 0; text-transform: none; font-weight: 400; }
 
 /* les chiffres : des tuiles de même taille, deux par ligne sur téléphone */
 .tb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }

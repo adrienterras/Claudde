@@ -33,8 +33,13 @@ tableau de bord (temps réel).
 - Page d'accueil et application : visites, pages vues, sources, pays, appareils (agrégés).
 - Dans l'application, des compteurs d'usage, jamais de contenu : `Import` (nombre de fichiers,
   plafonné à 50), `Exemple`, `Proposition` (style), `Export` (type et qualité), `Sauvegarde`,
-  `Inscription` (via e-mail ou Google). Ils apparaissent dans l'onglet **Events** du
-  tableau de bord, avec leurs propriétés.
+  `Inscription` (via e-mail ou Google), `Panier`, `Commande`, et `Œuvre créée sans compte` /
+  `Œuvre créée avec compte` (une fois par œuvre neuve, ni l'exemple ni une copie). Ils apparaissent
+  dans l'onglet **Events** d'Umami, avec leurs propriétés.
+- Le tableau de bord du site (rubrique Audience) en tire « Œuvres créées dans l'atelier » (sans et
+  avec compte, 7 et 30 jours, par jour) et un parcours sur 30 jours (œuvres créées sans compte,
+  comptes créés, ajouts au panier, commandes) : des nombres d'événements, sans suivre personne. Une
+  œuvre faite sans compte reste dans le navigateur du visiteur : elle n'est jamais envoyée ni vue.
 - Rien n'est envoyé depuis `localhost`, les tests ni l'artefact de démonstration.
 
 ## Désactiver ou changer d'outil

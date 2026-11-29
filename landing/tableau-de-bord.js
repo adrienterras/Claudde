@@ -165,12 +165,28 @@ function audience(u) {
       ${tile('Visiteurs, 30 jours', num(u.d30.visitors), `${plural(u.d30.pageviews, 'page vue', 'pages vues')}`)}
     </div>
     ${bars(u.byDay, 'visitors', 'Visiteurs par jour')}
+    ${oeuvresAnonymes(u.oeuvres)}
     <div class="tb-cols">
       <div><p class="tb-sub">Pages les plus vues, 30 jours</p>${rank(u.pages)}</div>
       <div><p class="tb-sub">Provenance</p>${rank(u.sources, (x) => x || 'Accès direct')}</div>
       <div><p class="tb-sub">Pays</p>${rank(u.pays, (x) => COUNTRY[x] || x)}</div>
     </div>
   </section>`;
+}
+
+// les œuvres créées, avec ou sans compte, et le parcours sur 30 jours : des compteurs anonymes (aucune
+// œuvre ni personne n'est vue : sans compte, l'œuvre reste dans le navigateur du visiteur)
+function oeuvresAnonymes(o) {
+  if (!o) return '';
+  const steps = (o.parcours || []).map((p) => `<li><span>${esc(p.label)}</span><span class="num">${num(p.n)}</span></li>`).join('');
+  return `<p class="tb-sub">Œuvres créées dans l’atelier <small>compteurs anonymes, sans les œuvres</small></p>
+    <div class="tb-tiles">
+      ${tile('Sans compte, 7 jours', num(o.sans.d7), `${num(o.sans.d30)} en 30 jours`)}
+      ${tile('Avec compte, 7 jours', num(o.avec.d7), `${num(o.avec.d30)} en 30 jours`)}
+    </div>
+    ${o.byDay ? bars(o.byDay, 'sans', 'Œuvres sans compte par jour') : ''}
+    <p class="tb-sub">Parcours, 30 jours <small>nombre de fois, pas de personnes suivies</small></p>
+    <ul class="tb-list tb-funnel">${steps}</ul>`;
 }
 
 function sante(s, v) {

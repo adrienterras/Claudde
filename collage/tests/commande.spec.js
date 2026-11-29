@@ -363,5 +363,15 @@ test.describe('Tableau de bord : les sources extérieures, côté serveur', () =
     expect(a.pages).toEqual([{ x: '/', n: 3120 }, { x: '/atelier/', n: 2480 }]);
     expect(a.sources).toEqual([{ x: '', n: 12 }]);
     expect(a.pays).toEqual([{ x: 'FR', n: 2010 }]);
+    // les œuvres créées (compteurs anonymes de l'atelier) et le parcours sur 30 jours
+    const ev30 = [{ x: 'Œuvre créée sans compte', y: 120 }, { x: 'Œuvre créée avec compte', y: { value: 35 } }, { x: 'Inscription', y: 18 }, { x: 'Panier', y: 9 }, { x: 'Commande', y: 4 }, { x: 'Export', y: 60 }];
+    const o = t.oeuvresOf({ ev7: [{ x: 'Œuvre créée sans compte', y: 30 }], ev30, evSeries: [{ x: 'Œuvre créée sans compte', t: `${days[29]} 00:00:00`, y: 6 }, { x: 'Panier', t: `${days[29]} 00:00:00`, y: 2 }] }, days);
+    expect(o.sans).toEqual({ d7: 30, d30: 120 });
+    expect(o.avec).toEqual({ d7: 0, d30: 35 });
+    expect(o.byDay[29]).toEqual({ d: days[29], sans: 6 });
+    expect(o.byDay[0].sans).toBe(0);
+    expect(o.parcours).toEqual([{ label: 'Œuvres créées sans compte', n: 120 }, { label: 'Comptes créés', n: 18 }, { label: 'Ajouts au panier', n: 9 }, { label: 'Commandes passées', n: 4 }]);
+    // (pas de série par jour selon la version d'Umami ; aucune réponse : des zéros)
+    expect(t.oeuvresOf({ ev7: null, ev30: null, evSeries: null }, days)).toEqual({ sans: { d7: 0, d30: 0 }, avec: { d7: 0, d30: 0 }, byDay: null, parcours: [{ label: 'Œuvres créées sans compte', n: 0 }, { label: 'Comptes créés', n: 0 }, { label: 'Ajouts au panier', n: 0 }, { label: 'Commandes passées', n: 0 }] });
   });
 });

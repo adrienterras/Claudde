@@ -44,6 +44,17 @@ test.describe('Réouverture sur un appareil plus petit', () => {
 });
 
 test.describe('Mes œuvres', () => {
+  test('compteur anonyme : une œuvre neuve est comptée une fois (« sans compte »), ni l’exemple ni ses changements suivants', async ({ app }) => {
+    const { page } = app;
+    await page.evaluate(() => { window.__ev = []; window.Atelier.track = (name) => window.__ev.push(name); });
+    await app.import(['page-cutout.png', 'page-two.png']);
+    await waitDraft(page);
+    await page.evaluate(() => AtelierGribouille.selectProposal(1));
+    await page.waitForTimeout(3500);
+    const created = await page.evaluate(() => window.__ev.filter((n) => /^Œuvre créée/.test(n)));
+    expect(created).toEqual(['Œuvre créée sans compte']);
+  });
+
   test('rangée par « nouvelle œuvre », rouverte après rechargement : la mise en place est identique ; figer, supprimer', async ({ app }) => {
     const { page } = app;
     await app.import(['page-cutout.png', 'page-two.png', 'page-texture.png', 'photo-wood.png']);

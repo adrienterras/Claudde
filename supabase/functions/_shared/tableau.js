@@ -38,6 +38,26 @@ const val = (x) => Number(x && typeof x === 'object' ? x.value : x) || 0;
 // un classement Umami ([{ x, y }]) → [{ x, n }], 6 au plus
 export const rankOf = (rows) => (Array.isArray(rows) ? rows : []).slice(0, 6).map((r) => ({ x: String(r.x == null ? '' : r.x).slice(0, 120), n: val(r.y) }));
 
+// Les œuvres créées et le parcours, d'après les compteurs anonymes de l'atelier (Atelier.track) : aucun
+// contenu, aucune personne, seulement des nombres d'événements.
+export const EV_SANS = 'Œuvre créée sans compte';
+export const EV_AVEC = 'Œuvre créée avec compte';
+const PARCOURS = [[EV_SANS, 'Œuvres créées sans compte'], ['Inscription', 'Comptes créés'], ['Panier', 'Ajouts au panier'], ['Commande', 'Commandes passées']];
+// ev7, ev30 : les événements (metrics type=event : [{ x: nom, y: nombre }]) ; evSeries : par jour
+// ([{ x: nom, t: date, y }]), absent selon la version d'Umami → { sans, avec, byDay, parcours }
+export function oeuvresOf({ ev7, ev30, evSeries }, days) {
+  const count = (rows, name) => (Array.isArray(rows) ? rows : []).filter((r) => r && r.x === name).reduce((a, r) => a + val(r.y), 0);
+  const perDay = new Map();
+  const series = Array.isArray(evSeries) ? evSeries : null;
+  if (series) for (const p of series) if (p && p.x === EV_SANS) { const d = String(p.t || '').slice(0, 10); perDay.set(d, (perDay.get(d) || 0) + val(p.y)); }
+  return {
+    sans: { d7: count(ev7, EV_SANS), d30: count(ev30, EV_SANS) },
+    avec: { d7: count(ev7, EV_AVEC), d30: count(ev30, EV_AVEC) },
+    byDay: series ? days.map((d) => ({ d, sans: perDay.get(d) || 0 })) : null,
+    parcours: PARCOURS.map(([name, label]) => ({ label, n: count(ev30, name) })),
+  };
+}
+
 // l'audience : les réponses de l'API Umami → { d7, d30, byDay, pages, sources, pays }
 export function audienceOf({ stats7, stats30, series, pages, sources, pays }, days) {
   const perDay = new Map();

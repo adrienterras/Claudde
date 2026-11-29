@@ -6941,6 +6941,7 @@ Réponds uniquement avec ce JSON :
       if (epoch !== draftEpoch) return; // « nouvelle œuvre » demandée pendant l'instantané : on n'écrit pas
       const print = printOf(rec);
       // une copie rouverte (article du panier, œuvre commandée) ne devient une œuvre qu'au premier changement
+      const fromCopy = state.copyOf;
       if (state.copyOf) {
         if (state.copyPrint === null) {
           state.copyPrint = print;
@@ -6954,7 +6955,11 @@ Réponds uniquement avec ce JSON :
         if (print === state.copyPrint) return;
         setWork(null, state.workName);
       }
-      if (!state.workId) { state.workId = newWorkId(); state.workName = state.workName || defaultWorkName(); lsSet(NEW_KEY, null); }
+      if (!state.workId) {
+        state.workId = newWorkId(); state.workName = state.workName || defaultWorkName(); lsSet(NEW_KEY, null);
+        // (un compteur anonyme pour le tableau de bord, sans rien de l'œuvre : une œuvre neuve, pas la copie d'une autre)
+        if (!fromCopy) window.Atelier.track(signedIn() ? 'Œuvre créée avec compte' : 'Œuvre créée sans compte');
+      }
       Object.assign(rec, { id: DRAFT_ID, workId: state.workId, workName: state.workName, print, device: phone() ? 'phone' : 'computer' });
       if (state.workBaseline) { state.workBaseline = false; state.workPrint = print; }
       const changed = print !== state.workPrint;
