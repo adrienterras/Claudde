@@ -32,9 +32,9 @@ export function deployDetail(message) {
   return out.join('\n').slice(0, 1500);
 }
 // les mises en ligne : la réponse de l'API GitHub (runs d'un workflow) → [{ n, title, full, detail, status, at }]
-export function deploysOf(json) {
+export function deploysOf(json, limit = 5) {
   const runs = (json && Array.isArray(json.workflow_runs)) ? json.workflow_runs : [];
-  return runs.slice(0, 5).map((r) => ({
+  return runs.slice(0, limit).map((r) => ({
     n: Number(r.run_number) || null,
     title: String(r.display_title || '').split('\n')[0].slice(0, 90),
     full: String((r.head_commit && r.head_commit.message) || r.display_title || '').split('\n')[0].slice(0, 200),

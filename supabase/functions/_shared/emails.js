@@ -110,13 +110,13 @@ function addressHtml(order, title) {
 }
 
 // la page entière : en-tête (logo, Atelier Gribouille), titre, contenu, pied de page
-function page({ preheader, title, body, footnote }) {
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(title)}</title></head>
+function page({ preheader, title, body, footnote, compact }) {
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><style>:root{color-scheme:light only;supported-color-schemes:light only;}</style><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:${C.bg};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.bg};">${esc(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg};padding:${compact ? '16px 6px' : '28px 12px'};">
   <tr><td align="center">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${C.card};border-radius:16px;padding:34px 30px 30px;color:${C.ink};">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${C.card};border-radius:16px;padding:${compact ? '24px 16px 22px' : '34px 30px 30px'};color:${C.ink};">
       <tr><td style="padding-bottom:26px;">
         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
           <td style="padding-right:12px;"><img src="${LOGO}" width="40" height="40" alt="" style="display:block;border:0;"></td>

@@ -6,9 +6,21 @@ import { rest } from '../_shared/supabase.js';
 import { send, shopAddress } from '../_shared/emails.js';
 import { recapDue, recapOf, recapEmail } from '../_shared/recap.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
+import { lastCleanup } from '../_shared/nettoyage.js';
+import { deploysOf, GITHUB_REPO, GITHUB_BRANCH } from '../_shared/tableau.js';
 
 journalFrom('recapitulatif');
 const env = (k: string) => Deno.env.get(k) || '';
+
+// les mises en ligne récentes (GitHub, assez pour couvrir la veille) ; une panne n'empêche pas l'e-mail
+async function deploys() {
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'atelier-gribouille-recap', 'X-GitHub-Api-Version': '2022-11-28' };
+  const token = env('GITHUB_TOKEN_LECTURE');
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/pages.yml/runs?per_page=40&branch=${encodeURIComponent(GITHUB_BRANCH)}`, { headers, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`api.github.com : ${r.status}`);
+  return deploysOf(await r.json(), 40);
+}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST' && req.method !== 'GET') return new Response('méthode non permise', { status: 405 });
@@ -17,8 +29,12 @@ Deno.serve(async (req) => {
     if (!recapDue(last)) return Response.json({ ok: true, sent: false });
     // (noté avant l'envoi : deux appels rapprochés n'envoient pas deux e-mails)
     await rest('POST', 'site_events', { kind: 'recap', fn: 'recapitulatif', message: 'récapitulatif du matin' }, 'return=minimal');
-    const d = await rest('POST', 'rpc/admin_dashboard', {});
-    const mail = recapEmail(recapOf(d || {}));
+    const [d, runs, nettoyage] = await Promise.all([
+      rest('POST', 'rpc/admin_dashboard', {}),
+      deploys().then((list) => ({ list }), (e) => ({ error: errText(e) })),
+      lastCleanup(rest).catch(() => null),
+    ]);
+    const mail = recapEmail(recapOf(d || {}, new Date(), { deploys: (runs as any).list || [], deployError: (runs as any).error || null, nettoyage }));
     const ok = await send(env('RECAP_TO') || shopAddress(), mail);
     return Response.json({ ok: true, sent: ok });
   } catch (e) {

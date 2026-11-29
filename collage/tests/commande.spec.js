@@ -117,14 +117,18 @@ test.describe('Commandes : calcul côté serveur', () => {
         usage: { sans: { d7: 31 }, avec: { d7: 9 }, byDay: [{ d: Y, sans: 7, avec: 2, panier: 3 }], parcours: [{ label: 'Comptes créés', n: 18 }] } },
       sante: { erreurs24: 1, erreurs: [{ at: '2026-11-29T22:00:00Z', fn: 'commande', message: 'boom' }], emails: [] },
     };
-    const x = r.recapOf(d, new Date('2026-11-30T06:10:00Z'));
+    const x = r.recapOf(d, new Date('2026-11-30T06:10:00Z'), { deploys: [
+      { n: 745, status: 'success', title: 'Court…', full: 'Œuvres créées sans compte : comptées par la base', detail: '- un point', at: '2026-11-29T19:00:00Z' },
+      { n: 746, status: 'success', title: 'Aujourd’hui', full: 'Aujourd’hui', detail: '', at: '2026-11-30T05:00:00Z' }] });
+    // les mises en ligne de la veille seulement, avec leur titre entier et leur détail
+    expect(x.deploys).toEqual([{ n: 745, status: 'success', title: 'Œuvres créées sans compte : comptées par la base', detail: '- un point', at: '2026-11-29T19:00:00Z' }]);
     expect(x.day).toBe(Y);
-    expect(x.ventes).toEqual({ cents: 25800, n: 2, d7: { cents: 61700, n: 5 } });
-    expect(x.oeuvres).toEqual({ sans: 7, avec: 2, sans7: 31, avec7: 9 });
+    expect(x.ventes).toMatchObject({ cents: 25800, n: 2, d7: { cents: 61700, n: 5 } });
+    expect(x.oeuvres).toMatchObject({ sans: 7, avec: 2, sans7: 31, avec7: 9 });
     expect(x.panier).toBe(3);
     expect(x.comptes.liste).toEqual([{ email: 'ca•••@exemple.fr', via: 'Google', confirme: true }]);
     expect(x.equipe.map((l) => l.ref)).toEqual(['AG-261127-PREP']);
-    expect(x.erreursHier).toEqual([{ fn: 'commande', message: 'boom' }]);
+    expect(x.erreursHier).toEqual([{ fn: 'commande', message: 'boom', at: '2026-11-29T22:00:00Z' }]);
     const mail = r.recapEmail(x);
     expect(mail.subject).toBe('Récapitulatif du 29 novembre');
     for (const part of [mail.html, mail.text]) {
@@ -133,6 +137,10 @@ test.describe('Commandes : calcul côté serveur', () => {
       expect(part).toContain('AG-261129-K7P2');
     }
     expect(mail.html).toContain('dimanche 29 novembre');
+    expect(mail.html).toContain('Œuvres créées sans compte : comptées par la base');
+    expect(mail.text).toContain('Œuvres créées : 9 (7 sans compte, 2 avec)');
+    // toujours en clair, même quand la messagerie est en mode sombre
+    expect(mail.html).toContain('color-scheme" content="light only"');
     // (sans les compteurs : un mot, pas d'erreur)
     expect(r.recapEmail(r.recapOf({}, new Date('2026-11-30T06:10:00Z'))).text).toContain('pas encore en place');
   });
