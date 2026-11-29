@@ -1895,6 +1895,7 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#cart .cart-ship')).toBeVisible();
     await expect(page.locator('#cart .cart-ship b')).toHaveText(/^(9,90|11,90)\s€$/);
     await expect(page.locator('#cart .cart-note')).toContainText('Stripe');
+    await expect(page.locator('#cart .cart-note')).not.toContainText('fichier HD'); // (le fichier HD se vend à part : jamais promis avec un tableau)
     // le serveur refuse : la raison est dite, rien n'est perdu
     await page.evaluate(() => { window.__fake.fns = { commande: () => ({ data: null, error: { message: 'Edge Function returned a non-2xx status code', context: { json: async () => ({ error: 'paiement non configuré' }) } } }) }; });
     await page.locator('#cart-order').click();

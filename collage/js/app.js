@@ -9400,8 +9400,8 @@ Réponds uniquement avec ce JSON :
     box.querySelector('.cart-note').hidden = !items.length;
     const express = online && items.some((it) => it.product === 'print') ? shippingOf(items, 'express') : null;
     box.querySelector('.cart-note').textContent = online
-      ? tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement). Le fichier HD est inclus avec chaque tableau imprimé. Paiement sécurisé par Stripe.') + (express ? ` ${tr`Livraison express en 24 h (Chronopost) possible à la page de paiement : ${euros(express)} au lieu de ${euros(home)}.`}` : '')
-      : tr('Prix TTC, hors frais de livraison (France métropolitaine uniquement). Le fichier HD est inclus avec chaque tableau imprimé.');
+      ? tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement). Paiement sécurisé par Stripe.') + (express ? ` ${tr`Livraison express en 24 h (Chronopost) possible à la page de paiement : ${euros(express)} au lieu de ${euros(home)}.`}` : '')
+      : tr('Prix TTC, hors frais de livraison (France métropolitaine uniquement).');
     $('cart-consent-field').hidden = !items.length;
     $('cart-order').hidden = !items.length;
   }

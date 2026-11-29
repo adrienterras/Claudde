@@ -356,7 +356,9 @@ test('Tarifs : livraison en supplément ; sous la grille, un visuel par taille, 
     await page.goto(`file://${LANDING}/tarifs.html`);
     const text = await page.locator('body').innerText();
     expect(text).not.toMatch(/livraison[^.]*inclus|inclu[^.]*livraison/i);
-    await expect(page.locator('#impressions > .wrap > p').first()).toHaveText('Prix TTC, hors frais de livraison. Le fichier HD est inclus avec chaque commande.');
+    await expect(page.locator('#impressions > .wrap > p').first()).toHaveText('Prix TTC, hors frais de livraison.');
+    // (aucun fichier HD n'est promis avec une commande : il se vend à part)
+    expect(await page.locator('body').innerText()).not.toMatch(/fichier HD (offert|est inclus)|avec le fichier HD/i);
     const notes = page.locator('#impressions .sizes + .notes .note');
     await expect(notes).toHaveCount(2);
     await expect(notes.first()).toContainText('Avec ou sans passe-partout');
