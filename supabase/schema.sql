@@ -488,8 +488,9 @@ begin
                                    'd30', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_sans' and d > today - 30)),
         'avec', jsonb_build_object('d7', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_avec' and d > today - 7),
                                    'd30', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_avec' and d > today - 30)),
-        'byDay', (select jsonb_agg(jsonb_build_object('d', days.d, 'sans', coalesce(x.n, 0)) order by days.d)
-                  from days left join public.usage_daily x on x.d = days.d and x.kind = 'oeuvre_sans'),
+        'byDay', (select jsonb_agg(jsonb_build_object('d', days.d, 'sans', coalesce(x.n, 0), 'avec', coalesce(y.n, 0)) order by days.d)
+                  from days left join public.usage_daily x on x.d = days.d and x.kind = 'oeuvre_sans'
+                            left join public.usage_daily y on y.d = days.d and y.kind = 'oeuvre_avec'),
         'parcours', jsonb_build_array(
           jsonb_build_object('label', 'Œuvres créées sans compte', 'n', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_sans' and d > today - 30)),
           jsonb_build_object('label', 'Comptes créés', 'n', (select count(*) from auth.users where created_at > now() - interval '30 days')),

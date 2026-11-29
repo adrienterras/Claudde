@@ -62,6 +62,16 @@ a.tb-watch-row:hover { background: var(--accent-soft); }
 .tb-chart .bar { fill: var(--accent); }
 .tb-chart .bar.zero { fill: var(--line); }
 .tb-chart .bar.hl { fill: var(--ink); }
+/* barres empilées : une couleur par série (la verte des autres graphiques, puis l'argile), une légende */
+.tb-chart .bar.s1 { fill: var(--accent); }
+.tb-chart .bar.s2 { fill: var(--argile); }
+.tb-chart g.hl .bar { fill-opacity: .7; }
+.tb-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .74rem; color: var(--ink-2); margin: -2px 0 6px; }
+.tb-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.tb-legend b { font-weight: 600; color: var(--ink); }
+.tb-legend .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.tb-legend .sw.s1 { background: var(--accent); }
+.tb-legend .sw.s2 { background: var(--argile); }
 .tb-chart .base { stroke: var(--line); stroke-width: 1; }
 .tb-chart .axis { display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .tb-tip { position: absolute; pointer-events: none; transform: translate(-50%, -100%); padding: 4px 8px; border-radius: 8px; background: var(--ink); color: var(--craie); font-size: .74rem; white-space: nowrap; font-variant-numeric: tabular-nums; }

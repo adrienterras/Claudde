@@ -57,6 +57,34 @@ function bars(days, key, label, kind) {
     <div class="axis"><span>${esc(dayShort(days[0].d))}</span><span>${esc(dayShort(days[n - 1].d))}</span></div>
   </div>`;
 }
+// barres empilées (deux séries ou plus, une couleur chacune, une légende) : le total par jour, et le
+// détail de chaque série au toucher ; series : [[clé, nom, classe de couleur]]
+function stacked(days, series, label) {
+  const totals = days.map((d) => series.reduce((a, [k]) => a + (Number(d[k]) || 0), 0));
+  const max = Math.max(1, ...totals), n = days.length;
+  const W = 300, H = 90, gap = 2, bw = (W - gap * (n - 1)) / n;
+  const rects = days.map((d, i) => {
+    const x = (i * (bw + gap)).toFixed(2);
+    if (!totals[i]) return `<rect class="bar zero" data-i="${i}" x="${x}" y="${H - 2}" width="${bw.toFixed(2)}" height="2"></rect>`;
+    let y = H;
+    // (de bas en haut ; 1 unité d'écart entre deux couches, comme entre deux barres)
+    return `<g data-i="${i}">${series.map(([k, , cls], j) => {
+      const v = Number(d[k]) || 0; if (!v) return '';
+      const h = Math.max(2, (v / max) * (H - 4)) - (j ? 1 : 0);
+      y -= h + (j ? 1 : 0);
+      return `<rect class="bar ${cls}" x="${x}" y="${y.toFixed(2)}" width="${bw.toFixed(2)}" height="${h.toFixed(2)}"></rect>`;
+    }).join('')}</g>`;
+  }).join('');
+  const total = totals.reduce((a, b) => a + b, 0);
+  const parts = days.map((d) => series.map(([k]) => Number(d[k]) || 0));
+  const legend = series.map(([k, name, cls]) => `<span><i class="sw ${cls}"></i>${esc(name)} <b>${num(days.reduce((a, d) => a + (Number(d[k]) || 0), 0))}</b></span>`).join('');
+  return `<div class="tb-chart" data-vals="${esc(JSON.stringify(totals))}" data-days="${esc(JSON.stringify(days.map((d) => d.d)))}" data-fmt="n" data-parts="${esc(JSON.stringify(parts))}" data-names="${esc(JSON.stringify(series.map((s) => s[1])))}">
+    <div class="tb-chart-head"><span>${esc(label)}</span><span>max <b>${esc(num(totals.some((v) => v) ? max : 0))}</b> · total <b>${esc(num(total))}</b></span></div>
+    <div class="tb-legend">${legend}</div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(`${label}, ${n} jours : ${series.map(([k, name]) => `${name} ${days.reduce((a, d) => a + (Number(d[k]) || 0), 0)}`).join(', ')}`)}">${rects}<line class="base" x1="0" x2="${W}" y1="${H}" y2="${H}"></line></svg>
+    <div class="axis"><span>${esc(dayShort(days[0].d))}</span><span>${esc(dayShort(days[n - 1].d))}</span></div>
+  </div>`;
+}
 // la valeur d'une barre au toucher (ou au survol)
 function wireCharts(root) {
   root.querySelectorAll('.tb-chart').forEach((c) => {
@@ -66,7 +94,8 @@ function wireCharts(root) {
     const show = (e) => {
       const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(vals.length - 1, Math.floor(((e.clientX - r.left) / r.width) * vals.length)));
       if (!tip) { tip = document.createElement('div'); tip.className = 'tb-tip'; c.appendChild(tip); }
-      tip.textContent = `${dayShort(days[i])} : ${fmt(vals[i])}`;
+      const parts = c.dataset.parts ? JSON.parse(c.dataset.parts)[i] : null, names = c.dataset.names ? JSON.parse(c.dataset.names) : [];
+      tip.textContent = parts ? `${dayShort(days[i])} : ${names.map((nm, j) => `${nm.toLowerCase()} ${fmt(parts[j])}`).join(' · ')}` : `${dayShort(days[i])} : ${fmt(vals[i])}`;
       const cr = c.getBoundingClientRect(), x = r.left - cr.left + ((i + 0.5) / vals.length) * r.width;
       tip.style.left = `${Math.max(50, Math.min(cr.width - 50, x))}px`;
       tip.style.top = `${r.top - cr.top - 4}px`;
@@ -184,7 +213,7 @@ function oeuvresAnonymes(o) {
       ${tile('Sans compte, 7 jours', num(o.sans.d7), `${num(o.sans.d30)} en 30 jours`)}
       ${tile('Avec compte, 7 jours', num(o.avec.d7), `${num(o.avec.d30)} en 30 jours`)}
     </div>
-    ${o.byDay ? bars(o.byDay, 'sans', 'Œuvres sans compte par jour') : ''}
+    ${o.byDay ? stacked(o.byDay, [['sans', 'Sans compte', 's1'], ['avec', 'Avec compte', 's2']], 'Œuvres créées par jour') : ''}
     <p class="tb-sub">Parcours, 30 jours <small>des totaux, pas de personnes suivies</small></p>
     <ul class="tb-list tb-funnel">${steps}</ul>`;
 }

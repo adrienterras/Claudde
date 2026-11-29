@@ -1713,6 +1713,9 @@ test.describe('Comptes utilisateurs', () => {
     await expect(body.locator('#tb-activite')).toContainText('Œuvres créées dans l’atelier');
     await expect(body.locator('#tb-activite .tb-funnel')).toContainText('Œuvres créées sans compte');
     await expect(body.locator('#tb-activite .tb-funnel')).toContainText('Commandes payées');
+    // le graphique par jour : deux couleurs (sans compte, avec compte) et leur légende
+    await expect(body.locator('#tb-activite .tb-legend')).toContainText('Sans compte');
+    await expect(body.locator('#tb-activite .tb-legend')).toContainText('Avec compte');
     // les adresses des comptes créés (l'administrateur seulement)
     await expect(body.locator('#tb-activite .tb-accounts')).toContainText('lou@example.org');
     await expect(body.locator('#tb-activite .tb-accounts')).toContainText('admin@example.org');
