@@ -90,6 +90,16 @@ a.tb-watch-row:hover { background: var(--accent-soft); }
 .tb-list .num { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
 .tb-list .empty { color: var(--muted); grid-template-columns: 1fr; }
 .tb-list a { color: inherit; }
+/* une mise en ligne qui se déplie : toucher la ligne montre tout ce qu'elle contient */
+.tb-list li.tb-deploy { display: block; padding: 0; }
+.tb-deploy summary { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; padding: 10px 14px 10px 30px; cursor: pointer; list-style: none; position: relative; }
+.tb-deploy summary::-webkit-details-marker { display: none; }
+.tb-deploy summary > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.tb-deploy summary::before { content: '›'; position: absolute; left: 13px; top: 9px; color: var(--muted); font-size: 1rem; transition: transform .15s; }
+.tb-deploy details[open] summary::before { transform: rotate(90deg); }
+.tb-deploy-body { padding: 0 14px 12px 30px; color: var(--ink-2); font-size: .82rem; }
+.tb-deploy-title { margin: 0 0 6px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.tb-deploy-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55; }
 /* une barre discrète derrière les classements (pages, provenance, pays) */
 .tb-rank li { position: relative; }
 .tb-rank li i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft); z-index: 0; }

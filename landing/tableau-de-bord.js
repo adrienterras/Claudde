@@ -219,7 +219,15 @@ function oeuvresAnonymes(o) {
 }
 
 function sante(s, v) {
-  const deploys = (s.deploys || []).slice(0, 5).map((r) => { const [k, w] = DEPLOY[r.status] || ['info', r.status]; return `<li><span>${pill(k, w)} n° ${esc(r.n)} · ${esc(r.title)}</span><span class="num">${esc(when(r.at))}</span></li>`; }).join('') || `<li class="empty">${esc(s.deployError ? `Mises en ligne illisibles (${s.deployError}).` : 'Aucune mise en ligne lue.')}</li>`;
+  // (chaque mise en ligne se déplie : son titre en entier et tout ce qu'elle contient)
+  const deploys = (s.deploys || []).slice(0, 5).map((r) => {
+    const [k, w] = DEPLOY[r.status] || ['info', r.status];
+    const head = `<span>${pill(k, w)} n° ${esc(r.n)} · ${esc(r.title)}</span><span class="num">${esc(when(r.at))}</span>`;
+    const full = r.full && r.full !== r.title ? `<p class="tb-deploy-title">${esc(r.full)}</p>` : '';
+    const detail = r.detail ? `<p class="tb-deploy-text">${esc(r.detail)}</p>` : '';
+    if (!full && !detail) return `<li>${head}</li>`;
+    return `<li class="tb-deploy"><details><summary>${head}</summary><div class="tb-deploy-body">${full}${detail}</div></details></li>`;
+  }).join('') || `<li class="empty">${esc(s.deployError ? `Mises en ligne illisibles (${s.deployError}).` : 'Aucune mise en ligne lue.')}</li>`;
   const errs = (s.erreurs || []).slice(0, 6).map((e) => `<li><span>${esc(e.message)}</span><span class="num">${esc(e.fn)}</span><small>${esc(when(e.at))}</small></li>`).join('') || '<li class="empty">Aucune erreur ces 7 derniers jours.</li>';
   const mails = (s.emails || []).slice(0, 6).map((e) => `<li><span>${esc(e.what)}</span><span class="num">${esc(e.ref || '')}</span><small>${esc(when(e.at))} · ${esc(e.reason || '')}</small></li>`).join('') || '<li class="empty">Tous les e-mails sont partis.</li>';
   const svc = s.services || {};

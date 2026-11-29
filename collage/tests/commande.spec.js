@@ -377,14 +377,15 @@ test.describe('Tableau de bord : les sources extérieures, côté serveur', () =
     expect(t.stripeMode('')).toBeNull();
     expect(t.stripeMode('pk_live_abc')).toBeNull(); // (une clé publique n'est pas la clé du serveur)
     const runs = { workflow_runs: [
-      { run_number: 713, display_title: 'Tests : plus de réimport\nsuite', status: 'completed', conclusion: 'success', updated_at: '2026-11-27T12:25:23Z' },
+      { run_number: 713, display_title: 'Tests : plus de réimport\nsuite', status: 'completed', conclusion: 'success', updated_at: '2026-11-27T12:25:23Z',
+        head_commit: { message: 'Tests : plus de réimport, et un titre bien plus long que ce qui tient dans la ligne du tableau de bord\n\n- un point\n- un autre point\n\nCo-Authored-By: Quelqu’un <x@example.org>\nClaude-Session: https://example.org/s' } },
       { run_number: 714, display_title: 'En cours', status: 'in_progress', conclusion: null, run_started_at: '2026-11-27T13:00:00Z' },
       { run_number: 712, display_title: 'Raté', status: 'completed', conclusion: 'failure' },
     ] };
     expect(t.deploysOf(runs)).toEqual([
-      { n: 713, title: 'Tests : plus de réimport', status: 'success', at: '2026-11-27T12:25:23Z' },
-      { n: 714, title: 'En cours', status: 'in_progress', at: '2026-11-27T13:00:00Z' },
-      { n: 712, title: 'Raté', status: 'failure', at: null },
+      { n: 713, title: 'Tests : plus de réimport', full: 'Tests : plus de réimport, et un titre bien plus long que ce qui tient dans la ligne du tableau de bord', detail: '- un point\n- un autre point', status: 'success', at: '2026-11-27T12:25:23Z' },
+      { n: 714, title: 'En cours', full: 'En cours', detail: '', status: 'in_progress', at: '2026-11-27T13:00:00Z' },
+      { n: 712, title: 'Raté', full: 'Raté', detail: '', status: 'failure', at: null },
     ]);
     expect(t.deploysOf(null)).toEqual([]);
     // les jours : 30, du plus ancien à aujourd'hui, à l'heure de Paris (23 h 30 UTC = le lendemain à Paris)

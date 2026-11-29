@@ -15,12 +15,30 @@ export function stripeMode(key) {
   return null;
 }
 
-// les mises en ligne : la réponse de l'API GitHub (runs d'un workflow) → [{ n, title, status, at }]
+// le détail d'une mise en ligne : le message du commit, sans son titre ni les lignes de signature
+// (Co-Authored-By, Claude-Session…), 1 500 caractères au plus
+export function deployDetail(message) {
+  const lines = String(message || '').replace(/\r/g, '').split('\n').slice(1)
+    .filter((l) => !/^[A-Za-z-]+: /.test(l.trim()) || /^- /.test(l.trim()));
+  // (les lignes coupées à la main dans le message sont recollées : un paragraphe, ou un point « - », par ligne)
+  const out = [];
+  let blank = true;
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (!l) { blank = true; continue; }
+    if (blank || /^- /.test(l) || !out.length) out.push(l); else out[out.length - 1] += ` ${l}`;
+    blank = false;
+  }
+  return out.join('\n').slice(0, 1500);
+}
+// les mises en ligne : la réponse de l'API GitHub (runs d'un workflow) → [{ n, title, full, detail, status, at }]
 export function deploysOf(json) {
   const runs = (json && Array.isArray(json.workflow_runs)) ? json.workflow_runs : [];
   return runs.slice(0, 5).map((r) => ({
     n: Number(r.run_number) || null,
     title: String(r.display_title || '').split('\n')[0].slice(0, 90),
+    full: String((r.head_commit && r.head_commit.message) || r.display_title || '').split('\n')[0].slice(0, 200),
+    detail: deployDetail(r.head_commit && r.head_commit.message),
     status: r.status === 'completed' ? String(r.conclusion || 'failure') : String(r.status || 'queued'),
     at: r.updated_at || r.run_started_at || r.created_at || null,
   }));
