@@ -29,6 +29,14 @@ const n = (v) => new Intl.NumberFormat('fr-FR').format(Number(v) || 0);
 const dayLabel = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
 const shortDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
 const at = (rows, day) => (Array.isArray(rows) ? rows.find((r) => r && r.d === day) : null) || {};
+// une adresse e-mail masquée, pour l'e-mail du matin (RGPD : une boîte de réception se transfère, se
+// partage, s'archive) : les deux premières lettres, puis le domaine — « ca•••@gmail.com » ; l'adresse
+// entière reste dans le tableau de bord, réservé à l'administrateur avec la double authentification
+export function maskEmail(email) {
+  const m = /^([^@\s]+)@([^@\s]+)$/.exec(String(email || '').trim());
+  if (!m) return '(adresse masquée)';
+  return `${m[1].slice(0, Math.min(2, Math.max(1, m[1].length - 1)))}•••@${m[2]}`;
+}
 const plural = (v, one, many) => `${n(v)} ${Number(v) > 1 ? many : one}`;
 
 // les chiffres de la veille, tirés du tableau de bord (admin_dashboard) ; now : le matin de l'envoi
@@ -52,7 +60,7 @@ export function recapOf(d, now = new Date()) {
     aPreparer: (v.aPreparer || []).map((o) => ({ ref: o.ref, express: o.delivery === 'express', at: o.paid_at })),
     oeuvres: u ? { sans: Number(at(u.byDay, day).sans) || 0, avec: Number(at(u.byDay, day).avec) || 0, sans7: Number(u.sans && u.sans.d7) || 0, avec7: Number(u.avec && u.avec.d7) || 0 } : null,
     enregistrees: Number(at(a.byDay, day).oeuvres) || 0,
-    comptes: { n: Number(at(a.byDay, day).comptes) || 0, total: Number(a.comptes && a.comptes.total) || 0, liste: comptes.map((c) => ({ email: c.email || '', via: c.via === 'google' ? 'Google' : 'E-mail', confirme: !!c.confirme })) },
+    comptes: { n: Number(at(a.byDay, day).comptes) || 0, total: Number(a.comptes && a.comptes.total) || 0, liste: comptes.map((c) => ({ email: maskEmail(c.email), via: c.via === 'google' ? 'Google' : 'E-mail', confirme: !!c.confirme })) },
     parcours: (u && u.parcours) || [],
     erreurs: Number(s.erreurs24) || 0,
     emails: (s.emails || []).length,
@@ -108,8 +116,8 @@ export function recapEmail(r) {
       : para('Compteurs pas encore en place : exécutez la mise à jour du site (SQL).'),
     para(`${plural(r.enregistrees, 'œuvre enregistrée', 'œuvres enregistrées')} dans un compte hier.`),
     section(`Comptes créés hier : ${n(r.comptes.n)}`),
-    list(r.comptes.liste.map((c) => [esc(c.email || '(sans adresse)'), `${c.via}${c.confirme ? '' : ' · non confirmée'}`]), 'Aucun nouveau compte hier.'),
-    para(`<span style="font-size:13px;color:${C.muted};">${plural(r.comptes.total, 'compte', 'comptes')} en tout.</span>`),
+    list(r.comptes.liste.map((c) => [esc(c.email), `${c.via}${c.confirme ? '' : ' · non confirmée'}`]), 'Aucun nouveau compte hier.'),
+    para(`<span style="font-size:13px;color:${C.muted};">${plural(r.comptes.total, 'compte', 'comptes')} en tout. Adresses masquées : elles sont en entier dans le tableau de bord.</span>`),
     (r.erreursHier.length || r.emailsHier.length || r.nettoyage) ? section('Santé du site, hier') : '',
     r.erreursHier.length ? list(r.erreursHier.slice(0, 6).map((e) => [esc(e.message), esc(e.fn)]), '') : '',
     r.emailsHier.length ? list(r.emailsHier.slice(0, 6).map((e) => [`E-mail non parti : ${esc(e.what)}`, esc(e.ref)]), '') : '',

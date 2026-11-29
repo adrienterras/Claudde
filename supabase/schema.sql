@@ -450,8 +450,8 @@ begin
       'today', (select jsonb_build_object('cents', coalesce(sum(total_cents), 0), 'n', count(*)) from paid where d = today),
       'd7', (select jsonb_build_object('cents', coalesce(sum(total_cents), 0), 'n', count(*)) from paid where d > today - 7),
       'd30', (select jsonb_build_object('cents', coalesce(sum(total_cents), 0), 'n', count(*)) from paid where d > today - 30),
-      'byDay', (select jsonb_agg(jsonb_build_object('d', days.d, 'cents', coalesce(s.cents, 0)) order by days.d)
-                from days left join (select d, sum(total_cents) as cents from paid group by d) s on s.d = days.d),
+      'byDay', (select jsonb_agg(jsonb_build_object('d', days.d, 'cents', coalesce(s.cents, 0), 'n', coalesce(s.n, 0)) order by days.d)
+                from days left join (select d, sum(total_cents) as cents, count(*) as n from paid group by d) s on s.d = days.d),
       'statuts', coalesce((select jsonb_object_agg(status, n) from (select status, count(*) as n from public.orders group by status) st), '{}'::jsonb),
       'aPreparer', coalesce((select jsonb_agg(x order by x.paid_at) from (
           select o.ref, o.total_cents, o.paid_at, o.delivery,
@@ -488,9 +488,10 @@ begin
                                    'd30', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_sans' and d > today - 30)),
         'avec', jsonb_build_object('d7', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_avec' and d > today - 7),
                                    'd30', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_avec' and d > today - 30)),
-        'byDay', (select jsonb_agg(jsonb_build_object('d', days.d, 'sans', coalesce(x.n, 0), 'avec', coalesce(y.n, 0)) order by days.d)
+        'byDay', (select jsonb_agg(jsonb_build_object('d', days.d, 'sans', coalesce(x.n, 0), 'avec', coalesce(y.n, 0), 'panier', coalesce(z.n, 0)) order by days.d)
                   from days left join public.usage_daily x on x.d = days.d and x.kind = 'oeuvre_sans'
-                            left join public.usage_daily y on y.d = days.d and y.kind = 'oeuvre_avec'),
+                            left join public.usage_daily y on y.d = days.d and y.kind = 'oeuvre_avec'
+                            left join public.usage_daily z on z.d = days.d and z.kind = 'panier'),
         'parcours', jsonb_build_array(
           jsonb_build_object('label', 'Œuvres créées sans compte', 'n', (select coalesce(sum(n), 0) from public.usage_daily where kind = 'oeuvre_sans' and d > today - 30)),
           jsonb_build_object('label', 'Comptes créés', 'n', (select count(*) from auth.users where created_at > now() - interval '30 days')),
@@ -725,7 +726,7 @@ create policy "drawings: own folder remove" on storage.objects
 -- avant sa fiche). La fonction « tableau-de-bord » les efface avec l'API Storage, une fois par jour au plus,
 -- et l'inscrit au journal (kind « nettoyage »). Appelable seulement avec la clé serveur.
 alter table public.site_events drop constraint if exists site_events_kind_check;
-alter table public.site_events add constraint site_events_kind_check check (kind in ('erreur', 'email', 'nettoyage'));
+alter table public.site_events add constraint site_events_kind_check check (kind in ('erreur', 'email', 'nettoyage', 'recap'));
 
 create or replace function public.storage_unused(p_days integer default 7, p_limit integer default 1000)
 returns table (name text, size bigint)
@@ -751,3 +752,25 @@ $$;
 revoke all on function public.storage_unused(integer, integer) from public;
 revoke execute on function public.storage_unused(integer, integer) from anon, authenticated;
 grant execute on function public.storage_unused(integer, integer) to service_role;
+
+-- Le récapitulatif du matin (29 novembre 2026) : chaque jour à 7 h 10, heure de Paris, la base appelle la
+-- fonction « recapitulatif », qui envoie à la boutique l'essentiel du tableau de bord de la veille (voir
+-- supabase/functions/_shared/recap.js). Deux heures UTC (5 h 10 et 6 h 10) : 7 h 10 en été comme en
+-- hiver ; la fonction n'envoie qu'entre 7 h et 8 h à Paris, une fois par jour (marque « recap » du journal).
+-- (seulement là où pg_cron et pg_net existent : Supabase ; ailleurs, rien)
+do $do$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron')
+     and exists (select 1 from pg_available_extensions where name = 'pg_net') then
+    create extension if not exists pg_net with schema extensions;
+    create extension if not exists pg_cron;
+    perform cron.schedule('recapitulatif-du-matin', '10 5,6 * * *', $cmd$
+      select net.http_post(
+        url := 'https://yfrerlyndrpfgerkbkyr.supabase.co/functions/v1/recapitulatif',
+        headers := '{"Content-Type": "application/json"}'::jsonb,
+        body := '{}'::jsonb,
+        timeout_milliseconds := 30000)
+    $cmd$);
+  end if;
+end
+$do$;

@@ -56,6 +56,22 @@ where email in ('anastasia@ateliergribouille.art', 'stan@ateliergribouille.art')
 → Run. Le rôle compte à la prochaine connexion (se déconnecter puis se reconnecter). Pour le retirer :
 `set raw_app_meta_data = raw_app_meta_data - 'atelier_role'`.
 
+## Le récapitulatif du matin
+
+Chaque jour à 7 h 10 (heure de Paris), un e-mail à la boutique (`ORDER_NOTIFY`, ou `RECAP_TO` s'il est
+dans les secrets des fonctions) reprend l'essentiel du tableau de bord de la veille : à surveiller,
+la journée en une ligne (œuvres créées, comptes créés, ajouts au panier, commandes payées), ventes,
+commandes à préparer, actions de l'équipe, œuvres créées avec et sans compte, comptes créés (adresses
+masquées, « ca•••@gmail.com » : en entier seulement dans le tableau de bord), santé du site, parcours
+sur 30 jours.
+
+- La base l'appelle (pg_cron et pg_net, tâche `recapitulatif-du-matin`, à 5 h 10 et 6 h 10 UTC) ;
+  la fonction `recapitulatif` n'envoie qu'entre 7 h et 8 h à Paris, une fois par jour (marque
+  `recap` du journal) : un appel venu d'ailleurs ne peut ni en envoyer un second, ni en pleine nuit.
+- Code : `supabase/functions/_shared/recap.js` (modèle, testé par `collage/tests/commande.spec.js`)
+  et `supabase/functions/recapitulatif/index.ts`.
+- Arrêter : `select cron.unschedule('recapitulatif-du-matin');` dans l'éditeur SQL de Supabase.
+
 ## Gestion des commandes
 
 `https://ateliergribouille.art/gestion-commandes.html` (`landing/gestion-commandes.html`, `.css`, `.js` ;

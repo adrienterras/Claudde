@@ -93,6 +93,50 @@ test.describe('Commandes : calcul côté serveur', () => {
     await expect(s.storageGet('drawings', `${uid}/../../../../../rest/v1/orders`)).rejects.toThrow('chemin de fichier refusé');
   });
 
+  test('récapitulatif du matin : 7 h 10 à Paris, une fois par jour ; les chiffres de la veille ; adresses masquées', async () => {
+    const r = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'recap.js')).href);
+    // l'heure de Paris : en hiver, 6 h 10 UTC = 7 h 10 (envoi) et 5 h 10 UTC = 6 h 10 (rien) ; en été, l'inverse
+    expect(r.recapDue(null, new Date('2026-11-30T06:10:00Z'))).toBe(true);
+    expect(r.recapDue(null, new Date('2026-11-30T05:10:00Z'))).toBe(false);
+    expect(r.recapDue(null, new Date('2026-07-01T05:10:00Z'))).toBe(true);
+    expect(r.recapDue(null, new Date('2026-07-01T06:10:00Z'))).toBe(false);
+    // déjà parti ce matin : pas un second ; parti la veille : oui
+    expect(r.recapDue({ at: '2026-11-30T06:10:05Z' }, new Date('2026-11-30T06:40:00Z'))).toBe(false);
+    expect(r.recapDue({ at: '2026-11-29T06:10:05Z' }, new Date('2026-11-30T06:10:00Z'))).toBe(true);
+    // adresses masquées
+    expect(r.maskEmail('camille.martin@exemple.fr')).toBe('ca•••@exemple.fr');
+    expect(r.maskEmail('jo@gmail.com')).toBe('j•••@gmail.com');
+    expect(r.maskEmail('')).toBe('(adresse masquée)');
+    // les chiffres de la veille (29 novembre), envoyés le 30 au matin
+    const Y = '2026-11-29', T = '2026-11-30';
+    const d = {
+      ventes: { byDay: [{ d: Y, cents: 25800, n: 2 }, { d: T, cents: 999, n: 1 }], d7: { cents: 61700, n: 5 }, aPreparer: [{ ref: 'AG-261129-K7P2', delivery: 'express' }],
+        equipe: [{ at: '2026-11-29T10:00:00Z', actor: 'Anastasia', action: 'passée « Expédiée »', ref: 'AG-261127-PREP' }, { at: '2026-11-28T10:00:00Z', actor: 'Léa', action: 'avant-hier', ref: 'AG-X' }] },
+      activite: { comptes: { total: 47 }, byDay: [{ d: Y, comptes: 2, oeuvres: 4 }],
+        derniers: [{ email: 'camille.martin@exemple.fr', at: '2026-11-29T08:00:00Z', via: 'google', confirme: true }, { email: 'ancien@exemple.fr', at: '2026-11-27T08:00:00Z', via: 'email', confirme: true }],
+        usage: { sans: { d7: 31 }, avec: { d7: 9 }, byDay: [{ d: Y, sans: 7, avec: 2, panier: 3 }], parcours: [{ label: 'Comptes créés', n: 18 }] } },
+      sante: { erreurs24: 1, erreurs: [{ at: '2026-11-29T22:00:00Z', fn: 'commande', message: 'boom' }], emails: [] },
+    };
+    const x = r.recapOf(d, new Date('2026-11-30T06:10:00Z'));
+    expect(x.day).toBe(Y);
+    expect(x.ventes).toEqual({ cents: 25800, n: 2, d7: { cents: 61700, n: 5 } });
+    expect(x.oeuvres).toEqual({ sans: 7, avec: 2, sans7: 31, avec7: 9 });
+    expect(x.panier).toBe(3);
+    expect(x.comptes.liste).toEqual([{ email: 'ca•••@exemple.fr', via: 'Google', confirme: true }]);
+    expect(x.equipe.map((l) => l.ref)).toEqual(['AG-261127-PREP']);
+    expect(x.erreursHier).toEqual([{ fn: 'commande', message: 'boom' }]);
+    const mail = r.recapEmail(x);
+    expect(mail.subject).toBe('Récapitulatif du 29 novembre');
+    for (const part of [mail.html, mail.text]) {
+      expect(part).toContain('ca•••@exemple.fr');
+      expect(part).not.toContain('camille.martin');
+      expect(part).toContain('AG-261129-K7P2');
+    }
+    expect(mail.html).toContain('dimanche 29 novembre');
+    // (sans les compteurs : un mot, pas d'erreur)
+    expect(r.recapEmail(r.recapOf({}, new Date('2026-11-30T06:10:00Z'))).text).toContain('pas encore en place');
+  });
+
   test('nettoyage du stockage : une fois par jour, par lots, au journal ; un effacement refusé s’arrête et se dit', async () => {
     const n = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'nettoyage.js')).href);
     const now = Date.parse('2026-11-28T20:00:00Z');

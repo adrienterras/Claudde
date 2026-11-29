@@ -22,3 +22,8 @@ verify_jwt = false
 # le tableau de bord de l'administrateur : la fonction vérifie elle-même le compte et la double authentification
 [functions.tableau-de-bord]
 verify_jwt = false
+
+# le récapitulatif du matin : appelé par la tâche planifiée de la base, sans jeton ; il n'envoie qu'à la
+# boutique, une fois par jour au plus, entre 7 h et 8 h à Paris
+[functions.recapitulatif]
+verify_jwt = false
