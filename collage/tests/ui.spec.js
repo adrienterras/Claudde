@@ -37,6 +37,20 @@ test.describe('Interface', () => {
     for (const id of ['import-section', 'drawings-section', 'export-section', 'saved-section']) await expect(page.locator('#' + id)).toHaveClass(/collapsed/);
   });
 
+  test('écran large mais bas (iPhone pliant ouvert, avec les barres de Safari) : l’accueil vide défile jusqu’à « Tester avec un exemple »', async ({ app }) => {
+    const { page } = app;
+    await page.setViewportSize({ width: 890, height: 470 });
+    const btn = page.getByText('Tester avec un exemple');
+    const inView = () => btn.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+    expect(await inView()).toBe(false);
+    await page.mouse.move(700, 300);
+    await page.mouse.wheel(0, 500);
+    await expect.poll(inView).toBe(true);
+    // (assez haut : il reste centré, rien ne défile)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(() => page.evaluate(() => { const e = document.getElementById('empty'); return e.scrollHeight <= e.clientHeight; })).toBe(true);
+  });
+
   test('ordinateur : cliquer une vignette loin dans la liste met sa fiche en vue, en haut du panneau', async ({ app }) => {
     const { page } = app;
     await page.setViewportSize({ width: 1440, height: 600 }); // (peu de hauteur : le panneau défile)

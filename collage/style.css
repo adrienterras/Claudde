@@ -915,8 +915,10 @@ body.stage-full .density-bar { display: none; }
 }
 .label span { text-wrap: balance; font-family: var(--f-body); font-size: 0.6rem; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-.empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; pointer-events: none; }
-.empty > div { max-width: 46ch; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+/* (centré quand il tient, sinon il défile : sur un écran bas — iPhone pliant ouvert, tablette en paysage —
+   les cartes du choix et « Tester avec un exemple » restent atteignables) */
+.empty { position: absolute; inset: 0; display: flex; overflow-y: auto; overscroll-behavior: contain; padding: 24px; text-align: center; pointer-events: none; }
+.empty > div { max-width: 46ch; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: auto; }
 .empty button { pointer-events: auto; margin-top: 6px; }
 .empty-loading { margin: 6px 0 0; font-weight: 600; color: var(--ink-2); animation: empty-pulse 1.6s ease-in-out infinite; }
 @keyframes empty-pulse { 50% { opacity: .45; } }
