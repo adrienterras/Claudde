@@ -299,6 +299,8 @@ test.describe('Comptes utilisateurs', () => {
     // importés sans compte
     await openStep(page, 'import-section'); // (l'étape Importer, venue avec les dessins, est repliée)
     await page.locator('#new-work').click();
+    // (« Nouvelle œuvre » range d'abord l'œuvre affichée : l'atelier n'est vide qu'ensuite)
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length === 0);
     await page.setInputFiles('#file', ['page-cutout.png', 'page-two.png'].map(fixture));
     await page.waitForFunction(() => AtelierGribouille.state.drawings.length === 3 && AtelierGribouille.state.drawings.every((d) => !d.sample) && document.getElementById('progress').hidden, null, { timeout: 120000 });
     await openStep(page, 'import-section');
