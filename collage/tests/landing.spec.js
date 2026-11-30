@@ -161,7 +161,14 @@ test('site : connexion et création de compte sans quitter la page ; menu du com
     await modal.locator('[data-mode="signup"]').click();
     await page.fill('#accm-name', 'Camille');
     await page.fill('#accm-email', 'camille@example.org');
+    // l'œil affiche puis masque le mot de passe
     await page.fill('#accm-password', 'faible');
+    await expect(page.locator('#accm-password')).toHaveAttribute('type', 'password');
+    await page.locator('#acc-modal .pw-eye').click();
+    await expect(page.locator('#accm-password')).toHaveAttribute('type', 'text');
+    await expect(page.locator('#acc-modal .pw-eye')).toHaveAttribute('aria-label', 'Masquer le mot de passe');
+    await page.locator('#acc-modal .pw-eye').click();
+    await expect(page.locator('#accm-password')).toHaveAttribute('type', 'password');
     await page.locator('#accm-submit').click();
     await expect(modal.locator('.status')).toContainText('Mot de passe trop faible');
     await page.fill('#accm-password', 'Rouge-Soleil-42');

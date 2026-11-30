@@ -85,6 +85,10 @@
     .acc-modal label small { font-weight: 400; color: var(--muted); }
     .acc-modal input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); }
     .acc-modal input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .acc-modal .pw { position: relative; display: block; }
+    .acc-modal .pw input { padding-right: 48px; }
+    .acc-modal .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; padding: 0; }
+    .acc-modal .pw-eye:hover { color: var(--ink); background: var(--surface-2); }
     .acc-modal .links { margin: 0; text-align: center; font-size: .82rem; color: var(--muted); }
     .acc-modal .links button { border: 0; background: none; padding: 2px; font: inherit; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
     .acc-modal .status { margin: 0; font-size: .86rem; color: var(--accent); }
@@ -95,6 +99,8 @@
   `;
   const CART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.2l2.1 10.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.4"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg>';
   const GOOGLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.3-.2-1.9H12v3.7h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" stroke="none"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" stroke="none"/><path d="M6.4 13.9A6 6 0 0 1 6.1 12c0-.7.1-1.3.3-1.9V7.5H3.1A10 10 0 0 0 2 12c0 1.6.4 3.1 1.1 4.5l3.3-2.6z" fill="#FBBC05" stroke="none"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z" fill="#EA4335" stroke="none"/></svg>';
+  const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a3 3 0 0 0 4.2 4.2"/><path d="M9.9 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1"/><path d="M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.8-.7"/></svg>';
   function addStyle() {
     if (document.getElementById('acc-style')) return;
     const st = document.createElement('style');
@@ -251,7 +257,17 @@
     ]);
     const nameField = el('label', { hidden: '' }, [el('span', {}, [`${t('Prénom')} `, el('small', { text: t('(facultatif)') })]), el('input', { id: 'accm-name', type: 'text', autocomplete: 'name', maxlength: '60' })]);
     const emailField = el('label', {}, [t('E-mail'), el('input', { id: 'accm-email', type: 'email', autocomplete: 'email', inputmode: 'email', required: '' })]);
-    const pwField = el('label', {}, [t('Mot de passe'), el('input', { id: 'accm-password', type: 'password', autocomplete: 'current-password', required: '' })]);
+    // (l'œil : afficher ou masquer le mot de passe, comme dans l'atelier)
+    const eye = el('button', { type: 'button', class: 'pw-eye', 'aria-label': t('Afficher le mot de passe') });
+    eye.innerHTML = EYE;
+    const pwInput = el('input', { id: 'accm-password', type: 'password', autocomplete: 'current-password', required: '' });
+    eye.onclick = () => {
+      const show = pwInput.type === 'password';
+      pwInput.type = show ? 'text' : 'password';
+      eye.innerHTML = show ? EYE_OFF : EYE;
+      eye.setAttribute('aria-label', show ? t('Masquer le mot de passe') : t('Afficher le mot de passe'));
+    };
+    const pwField = el('label', {}, [t('Mot de passe'), el('span', { class: 'pw' }, [pwInput, eye])]);
     const submit = el('button', { type: 'submit', class: 'btn btn-primary', id: 'accm-submit' });
     const forgot = el('button', { type: 'button', id: 'accm-forgot', text: t('Mot de passe oublié ?') });
     const magic = el('button', { type: 'button', id: 'accm-magic', text: t('Lien de connexion par e-mail') });

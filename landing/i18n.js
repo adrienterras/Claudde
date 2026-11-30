@@ -437,6 +437,8 @@
     "Lien de connexion par e-mail": "Sign-in link by email",
     "Mot de passe": "Password",
     "Mot de passe oublié ?": "Forgot your password?",
+    "Afficher le mot de passe": "Show password",
+    "Masquer le mot de passe": "Hide password",
     "Mot de passe trop faible : {0}.": "Password too weak: {0}.",
     "Pas de connexion au service des comptes. Vérifiez votre réseau.": "No connection to the account service. Check your network.",
     "Pour des raisons de sécurité, reconnectez-vous (déconnexion puis connexion) avant de changer votre mot de passe.": "For security, sign out and back in before changing your password.",
