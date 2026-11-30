@@ -5,6 +5,7 @@
 //   est prêt ». Rien d'autre ne peut en sortir.
 // - { id, action: 'relancer' } : le client (sa commande) ou l'équipe relance la préparation, si elle n'est
 //   pas prête et n'a pas été lancée dans les 10 dernières minutes.
+// - { id, action: 'renvoyer' } : l'équipe renvoie au client l'e-mail « Votre fichier HD est prêt ».
 import { ORIGINS } from '../_shared/commande.js';
 import { customerEmail, customerAddress, send, visualsOf } from '../_shared/emails.js';
 import { rest, userOf, staffOf, replier, thumbsOf, storageList } from '../_shared/supabase.js';
@@ -39,6 +40,16 @@ Deno.serve(async (req) => {
       const saved = won[0];
       await send(customerAddress(saved), customerEmail('fichier_hd', saved, visualsOf(saved, await thumbsOf(saved))));
       return reply(200, { ready: true });
+    }
+
+    // l'équipe renvoie au client l'e-mail « Votre fichier HD est prêt » (les fichiers sont là)
+    if (body.action === 'renvoyer') {
+      const staff = await staffOf(req);
+      if (!staff) return reply(403, { error: 'réservé à l’équipe, connectée avec la double authentification' });
+      if (!order.hd_ready_at && !(await ready())) return reply(409, { error: 'le fichier HD n’est pas encore prêt : relancez la préparation' });
+      const ok = await send(customerAddress(order), customerEmail('fichier_hd', order, visualsOf(order, await thumbsOf(order))));
+      await orderLog(id, staff, 'e-mail « fichier HD prêt » renvoyé au client');
+      return reply(200, { mailed: ok });
     }
 
     if (body.action === 'relancer') {

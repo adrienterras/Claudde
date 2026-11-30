@@ -60,7 +60,8 @@ export function normalizeItem(cart) {
   if (!['print', 'hd', 'guide', 'kit'].includes(product)) return null;
   const W = Number(cart.W), H = Number(cart.H);
   if (!(W >= 5 && W <= 400 && H >= 5 && H <= 400)) return null;
-  const oneOff = product === 'guide' || product === 'kit';
+  // (un seul exemplaire : le guide et le kit, faits pour l'œuvre ; le fichier HD, qu'on télécharge autant de fois qu'on veut)
+  const oneOff = product === 'guide' || product === 'kit' || product === 'hd';
   const qty = Math.round(Number(cart.qty));
   const it = { product, W, H, qty: oneOff ? 1 : Math.min(20, Math.max(1, Number.isFinite(qty) ? qty : 1)) };
   if (product === 'print') {

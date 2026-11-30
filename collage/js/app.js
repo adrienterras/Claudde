@@ -2350,8 +2350,10 @@
     const m = (q.match(/[?&]mode=(impression|toile)\b/) || [])[1] || (/[?&]impression\b/.test(q) ? 'impression' : /[?&]toile\b/.test(q) ? 'toile' : null);
     let stored = null;
     try { stored = localStorage.getItem('atelier.mode'); } catch (e) { /* ignoré */ }
+    // (les originaux ne sont pas encore proposés : la carte est grisée, aucun lien du site n'y mène ; seule
+    // l'adresse ?mode=toile y entre, pour l'équipe ; un ancien choix « toile » mémorisé ne s'applique plus)
     if (m) setMode(m);
-    else if (MODES.includes(stored)) setMode(stored);
+    else if (MODES.includes(stored) && stored !== 'toile') setMode(stored);
     else fillFormats();
     // les cartes sont au milieu de l'atelier tant qu'aucune œuvre n'est commencée (l'accueil vide
     // disparaît avec les premiers dessins), le choix mémorisé présélectionné ; venu de l'accueil avec
@@ -9044,7 +9046,7 @@ Réponds uniquement avec ce JSON :
     && inCm(it.W) && inCm(it.H);
   // une œuvre faite avec les dessins originaux n'existe qu'en un exemplaire : guide et kit se
   // commandent à l'unité ; le tableau imprimé et le fichier HD, en plusieurs exemplaires
-  const ONE_OFF = ['guide', 'kit'];
+  const ONE_OFF = ['hd', 'guide', 'kit'];
   const maxQty = (it) => (ONE_OFF.includes(it.product) ? 1 : 20);
   function loadCart() {
     let c;

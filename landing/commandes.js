@@ -35,8 +35,10 @@ const STATUS = {
   expediee: 'Expédiée', livree: 'Livrée', annulee: 'Annulée',
 };
 const STEPS = [['payee', 'Confirmée'], ['en_preparation', 'En préparation'], ['expediee', 'Expédiée'], ['livree', 'Livrée']];
-// une commande de fichiers HD seulement : rien à livrer
-const hdOnly = (o) => (o.items || []).length > 0 && (o.items || []).every((it) => it.product === 'hd');
+// une commande sans rien à livrer : fichiers HD et guides seulement (pas de frise de livraison)
+const digitalOnly = (o) => (o.items || []).length > 0 && (o.items || []).every((it) => it.product === 'hd' || it.product === 'guide');
+// le guide de découpe, envoyé avec la confirmation : la commande ne s'annule plus en ligne
+const hasGuide = (o) => (o.items || []).some((it) => it.product === 'guide');
 const HD_PAID = ['payee', 'en_preparation', 'expediee', 'livree'];
 const deliveryName = (o) => (o.delivery === 'express' ? t('Chronopost express, à domicile en 24 h') : t('Colissimo, à domicile (2 à 3 jours)'));
 const subtotalOf = (o) => (o.subtotal_cents != null ? o.subtotal_cents : Number(o.total_cents || 0) - Number(o.shipping_cents || 0));
@@ -173,7 +175,7 @@ function fillDetail(o) {
     parts.push(`<p class="od-cancelled">${esc(o.cancelled_at ? tf('Commande annulée le {0}. Le remboursement est fait sur votre moyen de paiement (5 à 10 jours en général).', day(o.cancelled_at)) : t('Commande annulée. Le remboursement est fait sur votre moyen de paiement (5 à 10 jours en général).'))}</p>`);
   } else if (pending) {
     parts.push(`<p class="od-cancelled">${esc(t('Le paiement de cette commande n’est pas encore confirmé.'))}</p>`);
-  } else if (!hdOnly(o)) {
+  } else if (!digitalOnly(o)) {
     parts.push(`<ol class="od-steps" aria-label="${esc(t('Avancement'))}">${STEPS.map(([k, label], i) => `<li class="${i <= step ? 'done' : ''}${i === step ? ' now' : ''}"${i === step ? ' aria-current="step"' : ''}><i></i>${esc(t(label))}</li>`).join('')}</ol>`);
   }
   parts.push(`<section class="od-sec"><h3>${esc(t('Vos œuvres'))}</h3><ul class="od-items" id="od-items"></ul>
@@ -246,7 +248,7 @@ function fillDetail(o) {
     actions.appendChild(f);
   }
   // annuler, tant que la commande est payée (pas encore en préparation) : remboursée aussitôt
-  if (o.status === 'payee' && !o.hd_downloaded_at) {
+  if (o.status === 'payee' && !o.hd_downloaded_at && !hasGuide(o)) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'od-cancel';

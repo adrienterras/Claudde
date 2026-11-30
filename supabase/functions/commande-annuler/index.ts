@@ -29,6 +29,9 @@ Deno.serve(async (req) => {
     const [order] = (await rest('GET', `orders?id=eq.${id}&select=*`)) || [];
     if (!order || (!admin && order.user_id !== user.id)) return reply(404, { error: 'commande inconnue' });
     // le fichier HD acheté déjà téléchargé : contenu numérique fourni, le client n'annule plus (l'équipe, si)
+    // le guide de découpe : envoyé au client avec la confirmation, il ne se rend pas ; la commande ne
+    // s'annule plus en ligne (l'équipe, si)
+    if (!admin && (order.items || []).some((it: any) => it && it.product === 'guide')) return reply(409, { error: 'le guide de découpe de cette commande vous a déjà été envoyé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art' });
     if (!admin && order.hd_downloaded_at) return reply(409, { error: 'le fichier HD de cette commande a déjà été téléchargé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art' });
     const allowed = admin ? ['payee', 'en_preparation'] : ['payee'];
     if (!allowed.includes(order.status)) {

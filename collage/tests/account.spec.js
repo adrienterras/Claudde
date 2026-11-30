@@ -917,6 +917,28 @@ test.describe('Comptes utilisateurs', () => {
     await expect(d.locator('.od-cancel')).toHaveCount(0);
     // (le client voit ses trois fichiers rangés)
     expect(await page.evaluate(async (id) => (await window.supabase.createClient().storage.from('fichiers-hd').list(id)).data.length, order.id)).toBe(3);
+    // l'équipe : rien à préparer ni à expédier ; l'état du fichier, un lien par format, l'e-mail « prêt » renvoyé
+    await page.goto('index.html');
+    await page.waitForFunction(() => window.AtelierGribouille && window.Account && window.Account.enabled);
+    await page.addLocatorHandler(page.locator('#resume-modal'), () => page.locator('#resume-new').click());
+    await page.locator('#acc-menu').click(); await page.locator('#acc-signout').click();
+    await page.evaluate(() => { window.__FAKE_ADMINS = ['equipe-hd@example.org']; });
+    await signUpAndIn(page, 'equipe-hd@example.org', 'Rouge-Soleil-42', 'Stan');
+    await openStep(page, 'saved-section');
+    await adminMfa(page, { enroll: true });
+    await page.goto('gestion-commandes.html');
+    await expect(page.locator('#gc-filters [data-f="payee"]')).toContainText('À préparer 0', { timeout: 30000 });
+    await page.locator('#gc-filters [data-f="all"]').click();
+    await page.locator('#gc-list .o-item').first().click();
+    const gd = page.locator('#gc-detail');
+    await expect(gd).toContainText('Rien à expédier');
+    await expect(gd.locator('#gd-next')).toHaveCount(0);
+    await expect(gd.locator('[data-copy]')).toHaveCount(0);
+    await expect(gd).toContainText('Téléchargé par le client le');
+    await expect(gd.locator('[data-hdf]')).toHaveText(['JPEG', 'PNG', 'PDF'], { timeout: 30000 });
+    await gd.locator('[data-hd-resend]').click();
+    await expect(page.locator('#gc-done')).toContainText('e-mail « Votre fichier HD est prêt » renvoyé');
+    expect(await page.evaluate(() => (window.__fake.mails || []).filter((m) => m[0] === 'fichier_hd').length)).toBe(1);
   });
 
   test('Originaux : le guide de découpe est fait à l’ajout au panier, rangé avec la commande, joint à la confirmation ; l’équipe le télécharge et le renvoie', async ({ acc }) => {
@@ -946,6 +968,12 @@ test.describe('Comptes utilisateurs', () => {
     await page.waitForURL(/commandes\.html\?commande=AG-/, { timeout: 30000 });
     const order = await page.evaluate(() => window.__fake.db.rows.find((r) => r.__table === 'orders'));
     expect(await page.evaluate((id) => !!JSON.parse(localStorage.getItem('fake.files'))[`impressions:${id}/guide-0.pdf`], order.id)).toBe(true);
+    // un guide seul : rien à expédier, livré avec la confirmation ; il ne s'annule plus en ligne
+    expect(order.status).toBe('livree');
+    await page.locator('#o-list .o-item').first().click();
+    await expect(page.locator('#o-detail .od-steps')).toHaveCount(0);
+    await expect(page.locator('#o-detail .od-cancel')).toHaveCount(0);
+    await page.locator('#od-close').click();
     // l'équipe : la commande, son guide (télécharger, renvoyer au client)
     await page.goto('index.html');
     await page.waitForFunction(() => window.AtelierGribouille && window.Account && window.Account.enabled);
@@ -956,9 +984,14 @@ test.describe('Comptes utilisateurs', () => {
     await openStep(page, 'saved-section');
     await adminMfa(page, { enroll: true });
     await page.goto('gestion-commandes.html');
+    // (rien à préparer : la commande est dans « Livrées »)
+    await expect(page.locator('#gc-filters [data-f="payee"]')).toContainText('À préparer 0', { timeout: 30000 });
+    await page.locator('#gc-filters [data-f="livree"]').click();
     await expect(page.locator('#gc-list .o-card')).toHaveCount(1, { timeout: 30000 });
     await page.locator('#gc-list .o-item').click();
     const d = page.locator('#gc-detail');
+    await expect(d).toContainText('Rien à expédier');
+    await expect(d.locator('#gd-next')).toHaveCount(0);
     await expect(d.locator('.gd-hd.ok')).toContainText('Guide de découpe envoyé au client');
     await expect(d.locator('[data-guide="0"]')).toBeVisible();
     await expect(d.locator('.gd-make')).toHaveCount(0); // (pas de fichier HD pour un guide)

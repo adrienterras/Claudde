@@ -136,6 +136,23 @@ l'équipe peut toujours), et une commande de fichiers HD seulement passe **livr�
 retélécharger ensuite, dans n'importe quel format. Une commande de fichiers HD seulement n'a pas de frise
 de livraison dans Mes commandes.
 
+## Commandes sans rien à expédier (décidé le 30 novembre 2026)
+
+- **Fichier HD** : un seul exemplaire par article (il se retélécharge autant qu'on veut) ; non remboursable
+  une fois téléchargé (le client n'annule plus en ligne ; l'équipe peut, avec un avertissement).
+- **Guide DIY** : envoyé avec l'e-mail de confirmation, il n'est pas remboursable : une commande qui
+  contient un guide ne s'annule plus en ligne (`commande-annuler` refuse au client). Une commande de
+  guides seulement passe **livrée** dès le paiement (`stripe-webhook`).
+- Une commande de fichiers HD et de guides seulement n'a ni frise ni adresse de livraison (Mes commandes,
+  e-mails), ne compte pas dans « À préparer » (tableau de bord, e-mail du matin, page équipe) et n'a pas
+  d'étapes d'expédition sur la page équipe. Elle passe livrée au premier téléchargement du fichier HD
+  (`order_hd_download`).
+- **Page équipe, article Fichier HD** : son état (en préparation, prêt, téléchargé par le client), un lien
+  par format (JPEG, PNG, PDF, liens signés de 10 minutes), « Renvoyer au client » (l'e-mail « Votre fichier
+  HD est prêt », fonction `fichier-hd`, `action: 'renvoyer'`) et « Relancer la préparation ».
+- Les « Originaux » (kit et guide DIY) sont **bientôt disponibles** : aucun lien du site n'y mène (la
+  carte de l'atelier est grisée ; l'adresse `?mode=toile` reste pour l'équipe).
+
 ## Commandes « Originaux » : le guide de découpe
 
 Pour un article **Guide DIY** ou **Kit DIY**, l'atelier fait le guide de découpe et de collage (PDF) au

@@ -81,6 +81,12 @@ async function paid(session: any) {
       if (await dispatchHD(id, Deno.env.get('GITHUB_TOKEN_ACTIONS') || '')) await rest('PATCH', `orders?id=eq.${id}`, { hd_requested_at: new Date().toISOString() });
     } catch (e) { console.error('fichier HD', e); await journal('erreur', `fichier HD : ${errText(e)}`, order.ref); }
   }
+  // une commande de guides seulement : rien à préparer ni à expédier, le guide part avec la confirmation ;
+  // elle est livrée tout de suite (et ne s'annule plus en ligne : voir commande-annuler)
+  if ((order.items || []).length && (order.items || []).every((it: any) => it && it.product === 'guide')) {
+    await rest('PATCH', `orders?id=eq.${id}&status=eq.payee`, { status: 'livree', updated_at: new Date().toISOString() });
+    await orderLog(id, null, 'guide envoyé avec la confirmation : livrée', 'l’atelier');
+  }
   // les e-mails : la confirmation au client, la nouvelle commande à la boutique (sans clé Resend : rien)
   const [saved] = (await rest('GET', `orders?id=eq.${id}&select=*`)) || [];
   if (saved) {

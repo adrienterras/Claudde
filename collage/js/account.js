@@ -842,6 +842,8 @@
     return data.signedUrl;
   }
   const ordersHdRequest = (id) => fnCall('fichier-hd', { id, action: 'relancer' });
+  // (l'équipe : renvoyer au client l'e-mail « Votre fichier HD est prêt »)
+  const ordersHdResend = (id) => fnCall('fichier-hd', { id, action: 'renvoyer' });
   // le fichier HD acheté, téléchargé pour la première fois : noté par le serveur (la commande ne s'annule
   // plus ; une commande de fichiers HD seulement passe « livrée ») ; rend la commande à jour
   async function ordersHdDownloaded(id) {
@@ -978,7 +980,7 @@
     isAdmin, canDashboard, adminList, adminPage: ADMIN_PAGE, mfaState, mfaEnroll, mfaPending, mfaVerify, dashboard,
     limits: { max: WORK_MAX, keepDays: WORK_KEEP_DAYS },
     exports: { list: exportsList, put: exportPut, url: exportUrl, blob: exportBlob, del: exportDel },
-    orders: { checkout: ordersCheckout, list: ordersList, hdDownloaded: ordersHdDownloaded, hdFiles: ordersHdFiles, hdFileUrl: ordersHdUrl, hdRequest: ordersHdRequest, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },
+    orders: { checkout: ordersCheckout, list: ordersList, hdDownloaded: ordersHdDownloaded, hdFiles: ordersHdFiles, hdFileUrl: ordersHdUrl, hdRequest: ordersHdRequest, hdResend: ordersHdResend, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },
     contactEmail: cfg.contactEmail || '',
   };
 })();

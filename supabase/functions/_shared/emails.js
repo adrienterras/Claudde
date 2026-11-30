@@ -155,20 +155,22 @@ export function customerEmail(status, order, visuals, opts) {
   // le fichier HD acheté : il se télécharge dans Mes commandes, au format choisi ; une commande de fichiers
   // HD seulement n'a rien à imprimer ni à livrer
   const items = Array.isArray(order.items) ? order.items : [];
-  const hdOnly = items.length > 0 && items.every((it) => it && it.product === 'hd');
+  // rien à imprimer ni à expédier : fichiers HD et guides seulement
+  const digitalOnly = items.length > 0 && items.every((it) => it && (it.product === 'hd' || it.product === 'guide'));
+  const hasGuide = items.some((it) => it && it.product === 'guide');
   const hasHd = items.some((it) => it && it.product === 'hd');
   // (préparé d'avance par le serveur : hd_requested_at ; sinon, fait dans le navigateur, dans Mes commandes)
   const HD_LINE = order.hd_requested_at
     ? 'Votre fichier HD est en préparation : nous vous écrivons dès qu’il est prêt, en général en quelques minutes. Vous le téléchargerez dans Mes commandes, au format de votre choix (JPEG, PNG ou PDF).'
     : 'Votre fichier HD est prêt : téléchargez-le depuis Mes commandes, au format de votre choix (JPEG, PNG ou PDF). Une fois le fichier téléchargé, la commande ne peut plus être annulée.';
   const C1 = {
-    payee: hdOnly ? {
+    payee: digitalOnly ? {
       subject: `Commande ${order.ref} confirmée`, title: 'Merci pour votre commande !',
-      paras: ['Nous avons bien reçu votre paiement.', HD_LINE],
-      cta: [ordersLink(order), order.hd_requested_at ? 'Voir ma commande' : 'Télécharger mon fichier HD'],
+      paras: ['Nous avons bien reçu votre paiement.'].concat(hasHd ? [HD_LINE] : []),
+      cta: [ordersLink(order), hasHd && !order.hd_requested_at ? 'Télécharger mon fichier HD' : 'Voir ma commande'],
     } : {
       subject: `Commande ${order.ref} confirmée`, title: 'Merci pour votre commande !',
-      paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', 'Un changement d’avis ? Vous pouvez annuler la commande depuis Mes commandes, tant que nous ne l’avons pas mise en préparation.'],
+      paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', hasGuide ? 'Votre guide de découpe vous est envoyé avec cet e-mail : la commande ne s’annule donc plus en ligne. Une question ? Répondez simplement à cet e-mail.' : 'Un changement d’avis ? Vous pouvez annuler la commande depuis Mes commandes, tant que nous ne l’avons pas mise en préparation.'],
       cta: [ordersLink(order), 'Suivre ma commande'],
     },
     en_preparation: {
@@ -199,9 +201,9 @@ export function customerEmail(status, order, visuals, opts) {
     },
   }[status];
   if (!C1) return null;
-  const hdMore = status === 'payee' && hasHd && !hdOnly;
+  const hdMore = status === 'payee' && hasHd && !digitalOnly;
   const body = [
-    hdOnly || status === 'fichier_hd' ? '' : stepsHtml(status),
+    digitalOnly || status === 'fichier_hd' ? '' : stepsHtml(status),
     heroHtml(order, vis),
     para(esc(hello)),
     ...C1.paras.map((p) => para(esc(p))),
@@ -213,7 +215,7 @@ export function customerEmail(status, order, visuals, opts) {
       ? `Votre facture : <a href="${esc(invoice)}" style="color:${C.ink};font-weight:700;">la télécharger</a> (elle reste aussi disponible dans Mes commandes).`
       : `Votre facture est disponible dans <a href="${esc(ordersLink(order))}" style="color:${C.ink};font-weight:700;">Mes commandes</a>.`) : '',
     recapHtml(order, vis),
-    status !== 'annulee' && status !== 'fichier_hd' && !hdOnly ? addressHtml(order, 'Adresse de livraison') : '',
+    status !== 'annulee' && status !== 'fichier_hd' && !digitalOnly ? addressHtml(order, 'Adresse de livraison') : '',
   ].join('\n');
   const extra = [url ? `Suivre le colis : ${url}` : null, guides ? guideLine(order, guides) : null, later ? LATER_LINE : null, hdMore ? `${HD_LINE} ${ordersLink(order)}` : null, status === 'payee' ? (invoice ? `Votre facture : ${invoice}` : `Votre facture est disponible dans Mes commandes : ${ordersLink(order)}`) : null].filter(Boolean);
   return {

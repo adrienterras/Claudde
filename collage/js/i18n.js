@@ -1078,7 +1078,7 @@
     'Le nombre maximal d’œuvres enregistrées dans votre compte ({0}) est atteint : supprimez des œuvres pour y enregistrer le travail en cours.': 'The maximum number of artworks saved in your account ({0}) has been reached: delete artworks to save the current work there.',
     'Vos œuvres s’enregistrent d’elles-mêmes sur cet appareil. Connectez-vous pour les retrouver sur tous vos appareils.': 'Your artworks save themselves on this device. Sign in to find them on all your devices.',
     'Ne pas la rouvrir': 'Don’t reopen it',
-    'Importez et photographiez vos dessins librement ; un compte gratuit n’est demandé que pour enregistrer, exporter ou commander, et il garde vos œuvres sur tous vos appareils.': 'Import and photograph your drawings freely; a free account is only needed to save, export or order, and it keeps your artworks on all your devices.',
+    'Importez et photographiez vos dessins librement ; un compte gratuit n’est demandé que pour enregistrer ou commander, et il garde vos œuvres sur tous vos appareils.': 'Import and photograph your drawings freely; a free account is only needed to save or order, and it keeps your artworks on all your devices.',
     'Enregistrer l’œuvre': 'Save the artwork',
     'enregistrer votre œuvre': 'save your artwork',
     'ajouter l’œuvre au panier': 'add the artwork to your cart',

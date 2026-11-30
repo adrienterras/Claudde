@@ -300,11 +300,20 @@
       }
       // l'annulation (le client tant que « payée », l'administrateur jusqu'à l'expédition) et le statut (administrateur)
       // la relance de la préparation du fichier HD (comme la fonction « fichier-hd »)
+      if (name === 'fichier-hd' && body.action === 'renvoyer') {
+        const u = db.session && db.session.user;
+        if (!isStaff(u)) return fnError('réservé à l’équipe, connectée avec la double authentification');
+        const o = db.rows.find((r) => r.__table === 'orders' && r.id === body.id);
+        if (!o) return fnError('commande inconnue');
+        window.__fake.mails = (window.__fake.mails || []).concat([['fichier_hd', o.ref]]);
+        logOrder(o.id, actorOf(u), 'e-mail « fichier HD prêt » renvoyé au client');
+        return ok({ mailed: true });
+      }
       if (name === 'fichier-hd' && body.action === 'relancer') {
         const u = db.session && db.session.user;
         if (!u) return fnError('connexion requise');
         const o = db.rows.find((r) => r.__table === 'orders' && r.id === body.id);
-        if (!o || o.user_id !== u.id) return fnError('commande inconnue');
+        if (!o || (o.user_id !== u.id && !isStaff(u))) return fnError('commande inconnue');
         if (o.hd_requested_at && Date.now() - Date.parse(o.hd_requested_at) < 10 * 60e3) return fnError('votre fichier HD est en préparation : patientez quelques minutes');
         o.hd_requested_at = new Date().toISOString(); persist();
         window.__fake.calls.push(['hd-relance', o.id]);
@@ -334,6 +343,7 @@
           persist();
           return ok({ order: o, mailed: before !== o.status });
         }
+        if (!admin && (o.items || []).some((it) => it.product === 'guide')) return fnError('le guide de découpe de cette commande vous a déjà été envoyé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         if (!admin && o.hd_downloaded_at) return fnError('le fichier HD de cette commande a déjà été téléchargé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         if (!(admin ? ['payee', 'en_preparation'] : ['payee']).includes(o.status)) return fnError('cette commande est déjà en préparation : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         o.status = 'annulee'; o.refund = 're_fake'; persist();
@@ -376,7 +386,9 @@
       const now = new Date().toISOString();
       const items = cart.map((r) => Object.assign({}, r.meta.cart, { compId: r.id, title: r.name, label: 'article', unit: 10 }));
       const shipping = window.__fake.shipping == null ? 990 : window.__fake.shipping;
-      db.rows.push({ __table: 'orders', id: crypto.randomUUID(), user_id: u.id, ref, status: 'payee', email: u.email, consent: body.consent === true, items, subtotal_cents: 1000, shipping_cents: shipping, total_cents: 1000 + shipping, created_at: now, paid_at: now, carrier: null, tracking: null });
+      // (comme le serveur : une commande de guides seulement est livrée au paiement, le guide part avec la confirmation)
+      const guideOnly = items.length > 0 && items.every((it) => it.product === 'guide');
+      db.rows.push({ __table: 'orders', id: crypto.randomUUID(), user_id: u.id, ref, status: guideOnly ? 'livree' : 'payee', email: u.email, consent: body.consent === true, items, subtotal_cents: 1000, shipping_cents: shipping, total_cents: 1000 + shipping, created_at: now, paid_at: now, carrier: null, tracking: null });
       cart.forEach((r) => { const c = r.meta.cart; delete r.meta.cart; r.meta.ordered = true; r.meta.order = Object.assign({}, c, { ref, at: now, paid: true }); r.name = `${ref} · ${r.name}`; });
       // (comme le webhook : le guide de découpe des articles Guide et Kit, rangé avec la commande et joint à
       // l'e-mail de confirmation)

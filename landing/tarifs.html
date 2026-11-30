@@ -56,6 +56,8 @@
     .btn:hover { transform: translateY(-1px); }
     .btn-primary { background: var(--ink); color: var(--craie); box-shadow: 0 10px 26px -14px rgba(0,0,0,.7); }
     .btn-primary:hover { background: #000; }
+    .btn.is-soon { cursor: default; }
+    .btn.is-soon:hover { transform: none; }
     .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line); }
     .btn-sm { padding: 9px 16px; font-size: .85rem; }
     .btn-sm .short { display: none; }
@@ -293,8 +295,8 @@
           <p class="price">29 €</p>
           <ul>
             <li>Une composition en haute définition (300 dpi), prête à imprimer où vous voulez</li>
-            <li>JPEG, PNG ou PDF à l’échelle, aux tailles de toiles et de cadres du commerce</li>
-            <li>Corrections et nouveaux téléchargements inclus pendant 30 jours</li>
+            <li>JPEG, PNG ou PDF à l’échelle, au format choisi, du 21 × 30 au 70 × 100</li>
+            <li>À télécharger dans Mes commandes, autant de fois que nécessaire</li>
           </ul>
           <p class="muted">Un seul achat par composition, sans abonnement. Le fichier est à vous : imprimez-le où vous voulez.</p>
           <a class="btn btn-ghost" href="atelier/?mode=impression" target="_blank" rel="noopener">Composer mon œuvre</a>
@@ -324,7 +326,8 @@
             <li>Vous découpez et collez vos dessins originaux</li>
           </ul>
           <p class="muted">Guide seul, en PDF : 29 €.</p>
-          <a class="btn btn-ghost" href="atelier/?mode=toile" target="_blank" rel="noopener">Commander le kit</a>
+          <!-- (les originaux ne sont pas encore proposés : comme la carte grisée de l'atelier) -->
+          <span class="btn btn-ghost is-soon" aria-disabled="true">Bientôt disponible</span>
         </article>
 
       </div>
@@ -401,8 +404,8 @@
         <h2>Questions fréquentes</h2>
         <div class="faq" style="margin-top:24px">
           <div><h3>Dois-je payer pour essayer ?</h3><p>Non. Importer, composer, retoucher et prévisualiser l’œuvre sur la toile ou dans une photo de votre salon est gratuit, sans limite de temps.</p></div>
-          <div><h3>Que signifie « par composition » ?</h3><p>Vous payez une fois pour une composition donnée. Pendant 30 jours, vous pouvez la corriger et la retélécharger autant que nécessaire, sans abonnement.</p></div>
-          <div><h3>Puis-je faire imprimer le fichier ailleurs ?</h3><p>Oui. Le fichier HD est à vous : 300 dpi, aux dimensions exactes des toiles et cadres du commerce, avec un PDF à l’échelle si vous préférez.</p></div>
+          <div><h3>Que signifie « par composition » ?</h3><p>Vous payez une fois pour une composition donnée, sans abonnement. Le fichier HD se retélécharge dans Mes commandes autant que nécessaire. Une œuvre commandée ne change plus : pour la modifier, vous en créez une nouvelle.</p></div>
+          <div><h3>Puis-je faire imprimer le fichier ailleurs ?</h3><p>Oui. Le fichier HD est à vous : 300 dpi, aux dimensions exactes du format choisi, avec un PDF à l’échelle si vous préférez.</p></div>
           <div><h3>Les dessins originaux sont-ils abîmés ?</h3><p>Pour les tableaux imprimés, jamais : seuls les scans sont utilisés. Avec le kit DIY, c’est vous qui découpez et collez les originaux : ne coupez que ceux que vous voulez voir sur la toile.</p></div>
           <div><h3>Livrez-vous hors de France ?</h3><p>Non : nous livrons uniquement en France métropolitaine (Corse comprise). La livraison des tableaux imprimés est en supplément, calculée au panier ; celle du kit DIY est comprise. Le fichier HD et le guide n’ont rien à livrer.</p></div>
           <div><h3>Et pour un cadeau ?</h3><p>Le tableau encadré 50 × 70 est pensé pour ça : prêt à accrocher, livré protégé. Indiquez-nous une adresse de livraison différente lors de la commande.</p></div>

@@ -100,6 +100,9 @@
     .btn-primary { background: var(--ink); color: var(--craie); box-shadow: 0 10px 26px -14px rgba(0,0,0,.7); }
     .hero-cta-sm { display: none; } /* « Créer une œuvre » sous l'image d'en-tête : téléphone seulement */
     .btn-primary:hover { background: #000; }
+    .btn.is-soon { cursor: default; flex-direction: column; gap: 2px; line-height: 1.2; }
+    .btn.is-soon:hover { transform: none; }
+    .btn.is-soon small { font-weight: 500; font-size: .78rem; color: var(--muted); }
     .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line); }
     .btn-sm { padding: 9px 16px; font-size: .85rem; }
     .btn-sm .short { display: none; }
@@ -413,9 +416,9 @@
             <a class="btn btn-primary" href="atelier/?nouveau" target="_blank" rel="noopener">Commencer maintenant</a>
           </div>
           <ul>
-            <li>Export JPEG, PNG ou PDF à l’échelle, 300 dpi, aux tailles de toiles et de cadres du commerce.</li>
-            <li>Guide de création en PDF pour la version à la main, avec les dessins originaux : plan de pose à l’échelle 1, ordre de collage, trait de coupe de chaque dessin.</li>
-            <li>Un compte gratuit pour retrouver compositions et exports sur tous vos appareils.</li>
+            <li>Le fichier HD, en JPEG, PNG ou PDF à l’échelle, 300 dpi, du 21 × 30 au 70 × 100 : à imprimer où vous voulez.</li>
+            <li>Bientôt : le guide de création en PDF pour la version à la main, avec les dessins originaux (plan de pose à l’échelle 1, ordre de collage, trait de coupe de chaque dessin).</li>
+            <li>Un compte gratuit pour retrouver vos œuvres et vos commandes sur tous vos appareils.</li>
             <li>Vos dessins restent à vous, dans votre espace, hébergés en Europe.</li>
           </ul>
         </div>
@@ -468,7 +471,8 @@
       <h2>Les grands souvenirs commencent par un gribouillage</h2>
       <div class="actions">
         <a class="btn btn-primary" href="atelier/?nouveau&amp;mode=impression" target="_blank" rel="noopener">Impression à partir de vos dessins</a>
-        <a class="btn btn-primary" href="atelier/?nouveau&amp;mode=toile" target="_blank" rel="noopener">Collage avec les dessins originaux</a>
+        <!-- (les originaux ne sont pas encore proposés : comme la carte grisée de l'atelier) -->
+        <span class="btn btn-ghost is-soon" aria-disabled="true"><span>Collage avec les dessins originaux</span><small>Bientôt disponible</small></span>
         <a class="btn btn-ghost" href="atelier/?exemple" target="_blank" rel="noopener">Essayer avec des dessins d’exemple</a>
       </div>
     </section>

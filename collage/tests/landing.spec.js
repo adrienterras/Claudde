@@ -423,3 +423,14 @@ test('équipe, téléphone : le code de la double authentification et « Valider
     await ctx.close();
   }
 });
+
+// Les originaux (kit et guide DIY) ne sont pas encore proposés : aucune page du site n'y mène, et les offres
+// disent « Bientôt disponible » (comme la carte grisée de l'atelier)
+test('site : aucun lien vers l’atelier des originaux ; « Bientôt disponible » à la place', async () => {
+  const fs = require('fs');
+  for (const f of fs.readdirSync(LANDING).filter((x) => x.endsWith('.html'))) {
+    expect(fs.readFileSync(path.join(LANDING, f), 'utf8'), f).not.toMatch(/mode=toile|[?&]toile\b/);
+  }
+  expect(fs.readFileSync(path.join(LANDING, 'tarifs.html'), 'utf8')).toContain('is-soon" aria-disabled="true">Bientôt disponible');
+  expect(fs.readFileSync(path.join(LANDING, 'index.html'), 'utf8')).toContain('<small>Bientôt disponible</small>');
+});

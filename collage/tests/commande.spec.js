@@ -225,6 +225,8 @@ test.describe('Commandes : calcul côté serveur', () => {
     const items = m.orderItems([{ id: 'a', name: 'Lou', meta: { cart: cart({ qty: 2 }) } }, { id: 'd', name: 'HD', meta: { cart: { product: 'hd', W: 30, H: 40 } } }]);
     const p = new Map(m.checkoutParams({ order: { id: 'o-1', ref: 'AG-261125-AB12' }, items, email: 'lou@example.org', origin: 'https://evil.example' }));
     expect(p.get('mode')).toBe('payment');
+    // le fichier HD : un seul exemplaire, même si le panier en demande plusieurs
+    expect(m.orderItems([{ id: 'h', name: 'HD', meta: { cart: { product: 'hd', W: 30, H: 40, size: '30x40', qty: 5 } } }])[0].qty).toBe(1);
     expect(p.get('customer_email')).toBe('lou@example.org');
     expect(p.get('metadata[order_id]')).toBe('o-1');
     // la facture : faite par Stripe après le paiement, avec la référence de la commande

@@ -457,7 +457,10 @@ begin
           select o.ref, o.total_cents, o.paid_at, o.delivery,
             coalesce(o.shipping ->> 'name', o.customer ->> 'name', '') as client,
             (select coalesce(sum(greatest(coalesce((it ->> 'qty')::int, 1), 1)), 0) from jsonb_array_elements(o.items) it where (it ->> 'qty') is null or (it ->> 'qty') ~ '^[0-9]{1,3}$') as articles
-          from public.orders o where o.status = 'payee' order by o.paid_at limit 20) x), '[]'::jsonb),
+          from public.orders o where o.status = 'payee'
+            -- (rien à préparer pour une commande de fichiers HD et de guides seulement)
+            and exists (select 1 from jsonb_array_elements(o.items) it where coalesce(it ->> 'product', '') not in ('hd', 'guide'))
+          order by o.paid_at limit 20) x), '[]'::jsonb),
       -- l'historique des commandes (order_log) : les dernières actions de l'équipe, et les annulations
       'equipe', coalesce((select jsonb_agg(jsonb_build_object('at', l.at, 'actor', l.actor, 'action', l.action, 'ref', l.ref) order by l.at desc) from (
           select g.at, g.actor, g.action, o.ref from public.order_log g join public.orders o on o.id = g.order_id
@@ -672,7 +675,8 @@ begin
   if o.status not in ('payee', 'en_preparation', 'expediee', 'livree') then raise exception 'commande non payée'; end if;
   if not exists (select 1 from jsonb_array_elements(o.items) it where it ->> 'product' = 'hd') then raise exception 'pas de fichier HD dans cette commande'; end if;
   if o.hd_downloaded_at is null then
-    v_only := not exists (select 1 from jsonb_array_elements(o.items) it where coalesce(it ->> 'product', '') <> 'hd');
+    -- (rien d'autre à livrer : fichiers HD et guides, envoyés avec la confirmation)
+    v_only := not exists (select 1 from jsonb_array_elements(o.items) it where coalesce(it ->> 'product', '') not in ('hd', 'guide'));
     update public.orders set hd_downloaded_at = now(), updated_at = now(),
       status = case when v_only and o.status = 'payee' then 'livree' else o.status end
       where id = p_order;

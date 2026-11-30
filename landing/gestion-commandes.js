@@ -72,10 +72,20 @@ function visual(it, src, size) {
 
 // ---------- l'état de la page ----------
 let orders = [], thumbs = new Map(), hd = {}, logs = {}, filter = 'payee', query = '', openRef = null;
+// les fichiers HD préparés d'avance (bucket « fichiers-hd ») : commande → { n° d'article: [formats] }, lus à l'ouverture
+const hdFiles = new Map();
+const HD_FMTS = [['jpg', 'JPEG'], ['png', 'PNG'], ['pdf', 'PDF']];
+// (une commande sans rien à préparer, payée : « Payée », pas « À préparer »)
+const statusLabel = (o) => (o.status === 'payee' && digitalOnly(o) ? 'Payée' : STATUS[o.status] || o.status);
 let actions = null; // { set(id, patch), cancel(id) } : branchés au compte (voir start)
 
+// une commande sans rien à préparer ni à expédier : fichiers HD et guides seulement (le guide part avec la
+// confirmation, le fichier HD se télécharge dans Mes commandes)
+const digitalOnly = (o) => (o.items || []).length > 0 && (o.items || []).every((it) => it.product === 'hd' || it.product === 'guide');
+// « À préparer » : les commandes payées qui ont quelque chose à imprimer ou à expédier
+const inFilter = (o, k) => k === 'all' || (o.status === k && !(k === 'payee' && digitalOnly(o)));
 function matches(o) {
-  if (filter !== 'all' && o.status !== filter) return false;
+  if (!inFilter(o, filter)) return false;
   if (!query) return true;
   const hay = [o.ref, nameOf(o), cityOf(o), o.email, o.customer && o.customer.email].join(' ').toLowerCase();
   return query.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
@@ -85,7 +95,7 @@ function renderFilters() {
   const box = $('gc-filters');
   box.textContent = '';
   FILTERS.forEach(([k, label]) => {
-    const n = k === 'all' ? orders.length : orders.filter((o) => o.status === k).length;
+    const n = orders.filter((o) => inFilter(o, k)).length;
     if (!n && !['payee', 'all'].includes(k)) return;
     const b = document.createElement('button');
     b.type = 'button';
@@ -119,13 +129,13 @@ function renderList() {
     if (items.length > 2) row.insertAdjacentHTML('beforeend', `<span class="o-more">+${items.length - 2}</span>`);
     const n = count(o);
     // à préparer depuis plus de 3 jours : signalé
-    const late = o.status === 'payee' && Date.now() - new Date(o.paid_at || o.created_at) > 3 * 864e5;
+    const late = o.status === 'payee' && !digitalOnly(o) && Date.now() - new Date(o.paid_at || o.created_at) > 3 * 864e5;
     const main = document.createElement('span');
     main.className = 'o-main';
     main.innerHTML = `<b>${esc(o.ref)}</b><span class="gc-who">${esc([nameOf(o), cityOf(o)].filter(Boolean).join(' · '))}</span><span class="o-meta">${late ? '<span class="gc-late">payée il y a plus de 3 jours</span>' : esc(`payée le ${day(o.paid_at || o.created_at)}`)} · ${esc(n > 1 ? `${n} articles` : '1 article')}</span>${isExpress(o) ? '<span class="gc-express">Express 24 h</span>' : ''}${o.consent ? '<span class="gc-consent">Partage accepté</span>' : ''}`;
     const side = document.createElement('span');
     side.className = 'o-side';
-    side.innerHTML = `<span class="o-pill s-${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span><span class="o-total">${esc(euros(o.total_cents))}</span><span class="o-see">Ouvrir ›</span>`;
+    side.innerHTML = `<span class="o-pill s-${esc(o.status)}">${esc(statusLabel(o))}</span><span class="o-total">${esc(euros(o.total_cents))}</span><span class="o-see">Ouvrir ›</span>`;
     b.append(row, main, side);
     b.addEventListener('click', () => openDetail(o.ref));
     li.appendChild(b);
@@ -141,7 +151,8 @@ function openDetail(ref) {
   const body = $('gd-body');
   const c = o.customer || {};
   const at = STEPS.findIndex(([k]) => k === o.status);
-  const steps = o.status === 'annulee' ? '' : `<ol class="od-steps">${STEPS.map(([k, l], i) => `<li class="${i < at ? 'done' : i === at ? 'done now' : ''}"><i></i>${esc(l)}</li>`).join('')}</ol>`;
+  const digital = digitalOnly(o);
+  const steps = o.status === 'annulee' || digital ? '' : `<ol class="od-steps">${STEPS.map(([k, l], i) => `<li class="${i < at ? 'done' : i === at ? 'done now' : ''}"><i></i>${esc(l)}</li>`).join('')}</ol>`;
   const files = hd[o.id] || [];
   const hdOf = (i) => files.find((f) => f.kind !== 'guide' && f.index === i);
   const guideOf = (i) => files.find((f) => f.kind === 'guide' && f.index === i);
@@ -158,17 +169,32 @@ function openDetail(ref) {
         : `<span class="gd-hd">Guide de découpe absent : demandez au client de recommander depuis l’atelier, ou faites-le depuis l’atelier (Outils de l’équipe)</span>${it.product === 'kit' ? '<span class="gd-hd">Kit à préparer et à expédier</span>' : ''}`;
       return `<li><span class="od-vis" data-vis="${i}"></span><span><b>${esc(it.title || 'Œuvre')}</b><small>${esc(it.label || '')}${Number(it.qty) > 1 ? ` × ${Math.round(Number(it.qty))}` : ''}</small><span class="gd-hd-row">${line}</span></span><span class="od-price">${esc(euros(Math.round((Number(it.unit) || 0) * 100) * (Number(it.qty) || 1)))}</span></li>`;
     }
+    // le fichier HD acheté seul : préparé d'avance (GitHub Actions), téléchargé par le client dans Mes commandes ;
+    // l'équipe le voit, le télécharge, renvoie au client l'e-mail « prêt », ou relance la préparation
+    if (it.product === 'hd') {
+      const have = (hdFiles.get(o.id) || {})[i] || [];
+      const state = o.hd_downloaded_at ? `<span class="gd-hd ok">Téléchargé par le client le ${esc(day(o.hd_downloaded_at))}</span>`
+        : have.length >= 3 || o.hd_ready_at ? '<span class="gd-hd ok">Fichier HD prêt, pas encore téléchargé par le client</span>'
+        : o.hd_requested_at ? `<span class="gd-hd">Fichier HD en préparation (lancée le ${esc(dayTime(o.hd_requested_at))})</span>`
+        : '<span class="gd-hd">Préparation automatique non lancée</span>';
+      const links = HD_FMTS.filter(([f]) => have.includes(f)).map(([f, l]) => `<button type="button" class="gd-open gd-dl" data-hdf="${i}:${f}">${l}</button>`).join(' ');
+      const tools = o.status === 'annulee' ? '' : have.length >= 3 || o.hd_ready_at
+        ? '<button type="button" class="gd-redo" data-hd-resend>Renvoyer au client</button>'
+        : '<button type="button" class="gd-redo" data-hd-request>Relancer la préparation</button>';
+      return `<li><span class="od-vis" data-vis="${i}"></span><span><b>${esc(it.title || 'Œuvre')}</b><small>${esc(it.label || '')}</small><span class="gd-hd-row">${state}${links ? ` ${links}` : ''} ${tools}</span></span><span class="od-price">${esc(euros(Math.round((Number(it.unit) || 0) * 100) * (Number(it.qty) || 1)))}</span></li>`;
+    }
     const file = it.product !== 'print' || !it.compId ? '' : running ? jobHtml()
       : f
         ? `<span class="gd-hd ok">Fichier HD prêt${f.size ? ` · ${esc(Math.round(f.size / 1048576 * 10) / 10)} Mo` : ''}${f.at ? ` · ${esc(day(f.at))}` : ''}</span><button type="button" class="gd-open gd-dl" data-hd="${i}">Télécharger le fichier HD</button> <button type="button" class="gd-redo" data-make="${i}"${job ? ' disabled' : ''}>Refaire</button>`
         : `<span class="gd-hd">Fichier HD à préparer (depuis un ordinateur pour les grands formats)</span><button type="button" class="gd-open gd-make" data-make="${i}"${job ? ' disabled' : ''}>Préparer le fichier HD</button>`;
     return `<li><span class="od-vis" data-vis="${i}"></span><span><b>${esc(it.title || 'Œuvre')}</b><small>${esc(it.label || '')}${Number(it.qty) > 1 ? ` × ${Math.round(Number(it.qty))}` : ''}</small><span class="gd-hd-row">${file}</span></span><span class="od-price">${esc(euros(Math.round((Number(it.unit) || 0) * 100) * (Number(it.qty) || 1)))}</span></li>`;
   }).join('');
-  const next = NEXT[o.status];
+  // (rien à préparer ni à expédier : pas d'étape suivante ; la commande se livre d'elle-même)
+  const next = digital ? null : NEXT[o.status];
   const canCancel = ['payee', 'en_preparation'].includes(o.status);
   body.innerHTML = `<p class="od-kicker">Commande</p>
     <h2 class="od-title" id="gd-title">${esc(o.ref)}</h2>
-    <p class="od-date">Payée le ${esc(dayTime(o.paid_at || o.created_at))} · ${esc(STATUS[o.status] || o.status)}</p>
+    <p class="od-date">Payée le ${esc(dayTime(o.paid_at || o.created_at))} · ${esc(statusLabel(o))}</p>
     ${o.status === 'annulee' ? `<p class="od-cancelled">Commande annulée${o.refund ? ' et remboursée' : ''}.</p>` : steps}
     <section class="od-sec"><h3>Client</h3><div class="gd-contact">
       <p>${esc(c.name || nameOf(o))}</p>
@@ -180,13 +206,13 @@ function openDetail(ref) {
         ? 'Accepté : le client accepte que l’œuvre soit montrée sur nos réseaux et dans notre communication, publicité comprise, sans son nom ni prénom ou visage d’enfant.'
         : 'Refusé : l’œuvre ne doit pas être montrée (réseaux, communication, publicité).'}</p>
     </section>
-    <section class="od-sec"><h3>Livraison</h3>
+    ${digital ? `<section class="od-sec"><h3>Livraison</h3><p>Rien à expédier : le guide part avec l’e-mail de confirmation, le fichier HD se télécharge dans Mes commandes. La commande passe « Livrée » d’elle-même${o.status === 'payee' ? ' au premier téléchargement' : ''}.</p></section>` : `<section class="od-sec"><h3>Livraison</h3>
       <span class="gd-mode${isExpress(o) ? ' express' : ''}">${esc(deliveryName(o))}</span>
       <p>${addressLines(o).map(esc).join('<br>')}</p>
       <button type="button" class="gd-copy" data-copy>Copier l’adresse</button>
       ${o.tracking ? `<p class="od-track">Suivi : <b>${esc([o.carrier, o.tracking].filter(Boolean).join(' '))}</b></p>` : ''}
-    </section>
-    <section class="od-sec"><h3>Œuvres à imprimer</h3><ul class="od-items">${items}</ul>
+    </section>`}
+    <section class="od-sec"><h3>${digital ? 'Articles' : 'Œuvres à imprimer'}</h3><ul class="od-items">${items}</ul>
       <div class="od-sum"><div><span>Œuvres</span><span>${esc(euros(o.subtotal_cents))}</span></div><div><span>Livraison</span><span>${esc(euros(o.shipping_cents))}</span></div><div class="total"><span>Total payé</span><span>${esc(euros(o.total_cents))}</span></div></div>
     </section>
     ${next ? `<form class="gd-next" id="gd-next">
@@ -224,8 +250,35 @@ function openDetail(ref) {
     try { await actions.guideResend(o.id); done(`${o.ref} : guide de découpe renvoyé au client.`); } catch (err) { console.error(err); done(`Guide non renvoyé : ${(err && err.message) || ''}`, true); } finally { idle(); }
   }));
   // copier l'adresse (étiquette du colis)
+  // le fichier HD préparé d'avance : un format (lien signé de 10 minutes), l'e-mail « prêt » renvoyé, la préparation relancée
+  body.querySelectorAll('[data-hdf]').forEach((b) => b.addEventListener('click', async () => {
+    if (!actions || !actions.hdFileUrl) return;
+    const [i, f] = b.dataset.hdf.split(':');
+    const idle = busyBtn(b, 'Préparation du lien…');
+    try {
+      const url = await actions.hdFileUrl(o.id, Number(i), f, `${o.ref}-HD.${f}`);
+      const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    } catch (err) { console.error(err); done(`Fichier HD indisponible : ${(err && err.message) || ''}`, true); } finally { idle(); }
+  }));
+  const hdResend = body.querySelector('[data-hd-resend]');
+  if (hdResend) hdResend.addEventListener('click', async () => {
+    if (!actions || !actions.hdResend) return;
+    const idle = busyBtn(hdResend, 'Envoi au client…');
+    try { await actions.hdResend(o.id); done(`${o.ref} : e-mail « Votre fichier HD est prêt » renvoyé au client.`); } catch (err) { console.error(err); done(`E-mail non renvoyé : ${(err && err.message) || ''}`, true); } finally { idle(); }
+  });
+  const hdRequest = body.querySelector('[data-hd-request]');
+  if (hdRequest) hdRequest.addEventListener('click', async () => {
+    if (!actions || !actions.hdRequest) return;
+    const idle = busyBtn(hdRequest, 'Relance…');
+    try { await actions.hdRequest(o.id); done(`${o.ref} : préparation du fichier HD relancée (quelques minutes).`); } catch (err) { console.error(err); done(`Relance impossible : ${(err && err.message) || ''}`, true); } finally { idle(); }
+  });
+  // les fichiers HD de la commande, lus une fois à l'ouverture (puis le détail se redessine)
+  if ((o.items || []).some((it) => it.product === 'hd') && !hdFiles.has(o.id) && actions && actions.hdFiles) {
+    hdFiles.set(o.id, {});
+    actions.hdFiles(o.id).then((m) => { hdFiles.set(o.id, m || {}); if (openRef === o.ref) openDetail(o.ref); }, (err) => console.error(err));
+  }
   const copy = body.querySelector('[data-copy]');
-  copy.addEventListener('click', () => {
+  if (copy) copy.addEventListener('click', () => {
     const text = addressLines(o).join('\n');
     const ok = () => { copy.textContent = 'Adresse copiée'; setTimeout(() => { copy.textContent = 'Copier l’adresse'; }, 2500); };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => {}); else ok();
@@ -247,7 +300,9 @@ function openDetail(ref) {
   if (cancel) cancel.addEventListener('click', async () => {
     if (!cancel.classList.contains('confirm')) {
       cancel.classList.add('confirm');
-      cancel.textContent = `Toucher encore pour rembourser ${euros(o.total_cents)} et annuler`;
+      cancel.textContent = o.hd_downloaded_at
+        ? `Le client a déjà téléchargé le fichier HD : toucher encore pour rembourser quand même ${euros(o.total_cents)}`
+        : `Toucher encore pour rembourser ${euros(o.total_cents)} et annuler`;
       setTimeout(() => { if (cancel.isConnected) { cancel.classList.remove('confirm'); cancel.textContent = `Annuler et rembourser ${euros(o.total_cents)}`; } }, 6000);
       return;
     }
@@ -369,7 +424,11 @@ const page = staffPage({
       hdUrl: (id, i, name) => A.orders.hdUrl(id, i, name),
       guideUrl: (id, i, name) => A.orders.guideUrl(id, i, name),
       guideResend: (id) => A.orders.guideResend(id),
-    }, (text, err) => { doneMsg(text, err); if (!err) page.reload(); });
+      hdFiles: (id) => A.orders.hdFiles(id),
+      hdFileUrl: (id, i, f, name) => A.orders.hdFileUrl(id, i, f, name),
+      hdResend: (id) => A.orders.hdResend(id),
+      hdRequest: (id) => A.orders.hdRequest(id),
+    }, (text, err) => { hdFiles.clear(); doneMsg(text, err); if (!err) page.reload(); });
     render(rows, th, files, log);
     $('tb-when').textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')}`;
     // gestion-commandes.html#AG-… (lien de l'e-mail « Nouvelle commande ») : cette commande ouverte
