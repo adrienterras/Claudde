@@ -1416,12 +1416,8 @@ test.describe('Panier', () => {
     await page.locator('#cart-add-ok').click();
     await expect(page.locator('#cart .cart-item')).toHaveCount(2);
     await expect(page.locator('#cart .cart-item').nth(1)).toContainText(/Fichier HD (40 × 50|50 × 40) cm, avec une bordure blanche de 3 cm/);
-    // chaque article a sa quantité, fichier HD compris
-    await expect(page.locator('#cart .cart-item').nth(1).locator('.cart-qty output')).toHaveText('1');
-    await expect(page.locator('#cart .cart-item').nth(1).locator('[data-qty="-1"]')).toBeDisabled();
-    await page.locator('#cart .cart-item').nth(1).locator('[data-qty="1"]').click();
-    expect(euros(await page.locator('#cart .cart-total b').textContent())).toBeCloseTo(258 + 2 * 29, 2);
-    await page.locator('#cart .cart-item').nth(1).locator('[data-qty="-1"]').click();
+    // le fichier HD s'achète en un seul exemplaire : pas de quantité
+    await expect(page.locator('#cart .cart-item').nth(1).locator('.cart-qty')).toHaveCount(0);
     expect(euros(await page.locator('#cart .cart-total b').textContent())).toBeCloseTo(258 + 29, 2);
     await expect(page.locator('.cart-btn-desk .cart-count')).toHaveText('3');
     // sur ordinateur : « Panier » en haut à droite de la zone d'édition, « Commander » reste en bas
