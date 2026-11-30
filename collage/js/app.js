@@ -8548,18 +8548,21 @@ Réponds uniquement avec ce JSON :
     });
     // une demande à la fois : les boutons de la partie Compte sont bloqués, celui qu'on vient de toucher
     // porte la barre animée
-    let authBusy = false;
+    // (les boutons bloqués empêchent le double clic ; une page revenue du cache du navigateur, après la
+    // connexion Google abandonnée par « retour », les retrouve libres : voir pageshow)
+    let authHeld = [];
+    const authFree = () => { authHeld.forEach(([b, idle]) => { idle(); b.disabled = false; }); authHeld = []; };
+    window.addEventListener('pageshow', (e) => { if (e.persisted) authFree(); });
     const busy = async (fn, okMsg) => {
-      if (authBusy) return;
-      authBusy = true;
       const act = document.activeElement;
       const btns = [...sec.querySelectorAll('button')].filter((b) => !b.disabled && !b.classList.contains('pw-eye'));
       const hit = act && act.tagName === 'BUTTON' && btns.includes(act) ? act : null;
-      const idle = btnBusy(hit);
+      const held = btns.map((b) => [b, b === hit ? btnBusy(b) : () => {}]);
       btns.forEach((b) => { b.disabled = true; });
+      authHeld = authHeld.concat(held);
       try { status(tr('Un instant…')); await fn(); if (okMsg !== null) status(okMsg || ''); }
       catch (e) { console.error(e); status(e.message || 'Une erreur est survenue.', true); }
-      finally { idle(); btns.forEach((b) => { b.disabled = false; }); authBusy = false; }
+      finally { held.forEach(([b, idle]) => { idle(); b.disabled = false; }); authHeld = authHeld.filter((x) => !held.includes(x)); }
     };
     // La connexion Google quitte la page : l'œuvre en cours est mise en brouillon juste avant, et
     // reprise d'elle-même au retour (voir resumeDraft), avec l'action demandée rappelée.
