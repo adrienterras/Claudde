@@ -254,7 +254,8 @@ fichiers échoue ».
   (plus d'adresse e-mail dans le schéma). Voir docs/COMPTES.md.
 - **Limites serveur** : plafonds de lignes par compte (déclencheurs), taille des champs (contraintes),
   nombre et volume de fichiers par dossier (règle restrictive du stockage).
-- **Comptes** : vérification anti-robot Turnstile prête (activée par `captchaSiteKey`) ; lien de
+- **Comptes** : vérification anti-robot Turnstile active depuis le 30 novembre 2026 (`captchaSiteKey`, et
+  Supabase → Attack Protection avec la clé secrète) ; lien de
   connexion sans création de compte, même réponse pour une adresse inconnue.
 - **Commandes** : les œuvres commandées ne sont plus purgées et gardent le détail de la commande.
 - **Appareil partagé** : « Se déconnecter et effacer cet appareil » ; la suppression du compte

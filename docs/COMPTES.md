@@ -89,7 +89,10 @@ qu'un script ne peut pas contourner : 300 lignes `compositions` et 1 000 exports
 fichiers et 3 Go par dossier, taille des champs (nom, vignette, fiche). Le compte administrateur n'est
 pas plafonné en nombre. Un dépassement renvoie « quota atteint ».
 
-## Vérification anti-robot (option)
+## Vérification anti-robot
+
+Active depuis le 30 novembre 2026 (widget « Atelier Gribouille » de Cloudflare, mode géré). La mise en
+place, pour mémoire :
 
 Pour bloquer les inscriptions en masse et l'épuisement du quota d'e-mails :
 
