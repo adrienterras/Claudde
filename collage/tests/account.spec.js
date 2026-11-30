@@ -1955,6 +1955,14 @@ test.describe('Comptes utilisateurs', () => {
     await expect(body.locator('.tb-team li').first()).toContainText('Anastasia · AG-261127-PREP');
     await expect(body.locator('.tb-team li').first()).toContainText('passée « En préparation »');
     await expect(body.locator('.tb-team li a').first()).toHaveAttribute('href', 'gestion-commandes.html#AG-261127-PREP');
+    // une mise en ligne qui publie plusieurs enregistrements d'un coup : tous, dépliés
+    await page.evaluate(() => { window.__FAKE_DEPLOYS = [{ n: 766, title: 'Test : attendre', full: 'Test : attendre', detail: '', status: 'success', at: new Date().toISOString(), commits: [{ title: 'Test : attendre', detail: '' }, { title: 'Décisions du 30 novembre', detail: '- Originaux : bientôt' }, { title: 'Parcours : les bugs', detail: '' }] }]; });
+    await page.locator('#tb-refresh').click();
+    const dep = body.locator('#tb-sante .tb-deploy').first();
+    await expect(dep.locator('summary')).toContainText('+ 2 autres');
+    await dep.locator('summary').click();
+    await expect(dep.locator('.tb-deploy-title')).toHaveText(['Test : attendre', 'Décisions du 30 novembre', 'Parcours : les bugs']);
+    await expect(dep).toContainText('- Originaux : bientôt');
   });
 
   test('tableau de bord, rôle « tableau » : double authentification activée sur la page ; pas « Toutes les œuvres »', async ({ acc }) => {

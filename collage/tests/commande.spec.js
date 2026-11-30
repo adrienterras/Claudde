@@ -166,7 +166,7 @@ test.describe('Commandes : calcul côté serveur', () => {
       { n: 745, status: 'success', title: 'Court…', full: 'Œuvres créées sans compte : comptées par la base', detail: '- un point', at: '2026-11-29T19:00:00Z' },
       { n: 746, status: 'success', title: 'Aujourd’hui', full: 'Aujourd’hui', detail: '', at: '2026-11-30T05:00:00Z' }] });
     // les mises en ligne de la veille seulement, avec leur titre entier et leur détail
-    expect(x.deploys).toEqual([{ n: 745, status: 'success', title: 'Œuvres créées sans compte : comptées par la base', detail: '- un point', at: '2026-11-29T19:00:00Z' }]);
+    expect(x.deploys).toEqual([{ n: 745, status: 'success', title: 'Œuvres créées sans compte : comptées par la base', detail: '- un point', at: '2026-11-29T19:00:00Z', commits: [{ title: 'Œuvres créées sans compte : comptées par la base', detail: '- un point' }] }]);
     expect(x.day).toBe(Y);
     expect(x.ventes).toMatchObject({ cents: 25800, n: 2, d7: { cents: 61700, n: 5 } });
     expect(x.oeuvres).toMatchObject({ sans: 7, avec: 2, sans7: 31, avec7: 9 });
@@ -442,11 +442,29 @@ test.describe('Tableau de bord : les sources extérieures, côté serveur', () =
       { run_number: 712, display_title: 'Raté', status: 'completed', conclusion: 'failure' },
     ] };
     expect(t.deploysOf(runs)).toEqual([
-      { n: 713, title: 'Tests : plus de réimport', full: 'Tests : plus de réimport, et un titre bien plus long que ce qui tient dans la ligne du tableau de bord', detail: '- un point\n- un autre point', status: 'success', at: '2026-11-27T12:25:23Z' },
-      { n: 714, title: 'En cours', full: 'En cours', detail: '', status: 'in_progress', at: '2026-11-27T13:00:00Z' },
-      { n: 712, title: 'Raté', full: 'Raté', detail: '', status: 'failure', at: null },
+      { n: 713, title: 'Tests : plus de réimport', full: 'Tests : plus de réimport, et un titre bien plus long que ce qui tient dans la ligne du tableau de bord', detail: '- un point\n- un autre point', status: 'success', at: '2026-11-27T12:25:23Z', sha: null, base: null },
+      { n: 714, title: 'En cours', full: 'En cours', detail: '', status: 'in_progress', at: '2026-11-27T13:00:00Z', sha: null, base: null },
+      { n: 712, title: 'Raté', full: 'Raté', detail: '', status: 'failure', at: null, sha: null, base: null },
     ]);
     expect(t.deploysOf(null)).toEqual([]);
+    // tous les enregistrements d'une mise en ligne : depuis la dernière réussie (une annulée ne compte pas)
+    const chain = { workflow_runs: [
+      { run_number: 766, display_title: 'C', status: 'in_progress', head_sha: 'ccc', head_commit: { message: 'C' } },
+      { run_number: 765, display_title: 'B', status: 'completed', conclusion: 'cancelled', head_sha: 'bbb', head_commit: { message: 'B' } },
+      { run_number: 764, display_title: 'A', status: 'completed', conclusion: 'success', head_sha: 'aaa', head_commit: { message: 'A' } },
+    ] };
+    const list = t.deploysOf(chain);
+    expect(list.map((d) => d.base)).toEqual(['aaa', 'aaa', null]);
+    const asked = [];
+    const full = await t.withCommits(list, async (base, head) => {
+      asked.push(`${base}...${head}`);
+      return { commits: head === 'ccc' ? [{ commit: { message: 'B : le premier\n\ndétail de B\n\nCo-Authored-By: X <x@y>' } }, { commit: { message: 'C : le second' } }] : [] };
+    });
+    expect(asked).toEqual(['aaa...ccc', 'aaa...bbb']);
+    expect(full[0].commits).toEqual([{ title: 'C : le second', detail: '' }, { title: 'B : le premier', detail: 'détail de B' }]);
+    expect(full[1].commits).toEqual([{ title: 'B', detail: '' }]); // (comparaison vide : le dernier enregistrement)
+    expect(full[2].commits).toEqual([{ title: 'A', detail: '' }]); // (pas de base : idem)
+    expect((await t.withCommits([list[0]], async () => { throw new Error('GitHub'); }))[0].commits).toEqual([{ title: 'C', detail: '' }]);
     // les jours : 30, du plus ancien à aujourd'hui, à l'heure de Paris (23 h 30 UTC = le lendemain à Paris)
     const days = t.lastDays(new Date('2026-11-27T23:30:00Z'));
     expect(days).toHaveLength(30);

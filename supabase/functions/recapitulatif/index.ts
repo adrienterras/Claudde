@@ -7,7 +7,7 @@ import { send } from '../_shared/emails.js';
 import { recapDue, recapOf, recapEmail, recapRecipients } from '../_shared/recap.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
 import { lastCleanup } from '../_shared/nettoyage.js';
-import { deploysOf, GITHUB_REPO, GITHUB_BRANCH } from '../_shared/tableau.js';
+import { deploysOf, withCommits, GITHUB_REPO, GITHUB_BRANCH } from '../_shared/tableau.js';
 
 journalFrom('recapitulatif');
 const env = (k: string) => Deno.env.get(k) || '';
@@ -19,7 +19,15 @@ async function deploys() {
   if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/pages.yml/runs?per_page=40&branch=${encodeURIComponent(GITHUB_BRANCH)}`, { headers, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`api.github.com : ${r.status}`);
-  return deploysOf(await r.json(), 40);
+  // (chacune avec tous les enregistrements qu'elle publie ; seules celles de la veille sont dans l'e-mail)
+  const list = deploysOf(await r.json(), 40);
+  const since = Date.now() - 2 * 864e5;
+  const recent = list.filter((d) => d.at && Date.parse(d.at) > since);
+  return withCommits(recent, async (base: string, head: string) => {
+    const c = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/compare/${base}...${head}`, { headers, signal: AbortSignal.timeout(8000) });
+    if (!c.ok) throw new Error(`api.github.com : ${c.status}`);
+    return c.json();
+  });
 }
 
 Deno.serve(async (req) => {

@@ -374,7 +374,7 @@
                 parcours: [{ label: 'Œuvres créées sans compte', n: sumOf('oeuvre_sans') }, { label: 'Comptes créés', n: Object.keys(db.users).length }, { label: 'Ajouts au panier', n: sumOf('panier') }, { label: 'Commandes payées', n: paid.length }] }; })(),
             adresses: u.app_metadata.atelier_role === 'admin', derniers: u.app_metadata.atelier_role === 'admin' ? Object.values(db.users).map((x) => ({ email: x.email, at: x.created_at || new Date().toISOString(), via: 'email', confirme: true })).reverse() : undefined },
           audience: { error: 'Audience non branchée : ajoutez la clé UMAMI_API_KEY dans les secrets Supabase (voir docs/TABLEAU-DE-BORD.md).' },
-          sante: { deploys: [], deployError: 'api.github.com : 404', erreurs24: 1, erreurs: [{ at: new Date().toISOString(), fn: 'partage', message: '<b>boom</b>' }], emails: [], nettoyage: { at: new Date().toISOString(), message: '12 fichiers inutilisés effacés (310 Mo libérés)' }, services: { cle: 'legacy', resend: false, umami: false, github: false } },
+          sante: { deploys: window.__FAKE_DEPLOYS || [], deployError: window.__FAKE_DEPLOYS ? null : 'api.github.com : 404', erreurs24: 1, erreurs: [{ at: new Date().toISOString(), fn: 'partage', message: '<b>boom</b>' }], emails: [], nettoyage: { at: new Date().toISOString(), message: '12 fichiers inutilisés effacés (310 Mo libérés)' }, services: { cle: 'legacy', resend: false, umami: false, github: false } },
         });
       }
       if (name !== 'commande') return fnError('fonction inconnue');

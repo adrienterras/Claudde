@@ -41,6 +41,38 @@ export function deploysOf(json, limit = 5) {
     detail: deployDetail(r.head_commit && r.head_commit.message),
     status: r.status === 'completed' ? String(r.conclusion || 'failure') : String(r.status || 'queued'),
     at: r.updated_at || r.run_started_at || r.created_at || null,
+    sha: typeof r.head_sha === 'string' ? r.head_sha : null,
+    // (le dernier état publié avant elle : la tête de la mise en ligne réussie précédente)
+    base: baseOf(runs, runs.indexOf(r)),
+  }));
+}
+function baseOf(runs, i) {
+  const head = runs[i] && runs[i].head_sha;
+  for (let j = i + 1; j < runs.length; j++) {
+    const r = runs[j];
+    if (r && r.status === 'completed' && r.conclusion === 'success' && r.head_sha && r.head_sha !== head) return r.head_sha;
+  }
+  return null;
+}
+// les enregistrements d'une mise en ligne : la comparaison GitHub (base...tête) → [{ title, detail }], du plus
+// récent au plus ancien, 20 au plus
+export function commitsOf(json, limit = 20) {
+  const list = (json && Array.isArray(json.commits)) ? json.commits : [];
+  return list.slice(-limit).reverse().map((c) => {
+    const msg = String((c && c.commit && c.commit.message) || '');
+    return { title: msg.split('\n')[0].slice(0, 200), detail: deployDetail(msg) };
+  }).filter((c) => c.title);
+}
+// chaque mise en ligne avec tous ses enregistrements (compare : (base, tête) → la réponse de GitHub) ; sans
+// base ou en cas d'erreur, son seul dernier enregistrement
+export async function withCommits(list, compare) {
+  return Promise.all((list || []).map(async (d) => {
+    const own = [{ title: d.full || d.title, detail: d.detail }];
+    if (!d.base || !d.sha) return Object.assign({}, d, { commits: own });
+    try {
+      const c = commitsOf(await compare(d.base, d.sha));
+      return Object.assign({}, d, { commits: c.length ? c : own });
+    } catch (e) { return Object.assign({}, d, { commits: own }); }
   }));
 }
 

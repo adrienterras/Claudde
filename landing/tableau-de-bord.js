@@ -222,11 +222,16 @@ function sante(s, v) {
   // (chaque mise en ligne se déplie : son titre en entier et tout ce qu'elle contient)
   const deploys = (s.deploys || []).slice(0, 5).map((r) => {
     const [k, w] = DEPLOY[r.status] || ['info', r.status];
-    const head = `<span>${pill(k, w)} n° ${esc(r.n)} · ${esc(r.title)}</span><span class="num">${esc(when(r.at))}</span>`;
-    const full = r.full && r.full !== r.title ? `<p class="tb-deploy-title">${esc(r.full)}</p>` : '';
-    const detail = r.detail ? `<p class="tb-deploy-text">${esc(r.detail)}</p>` : '';
-    if (!full && !detail) return `<li>${head}</li>`;
-    return `<li class="tb-deploy"><details><summary>${head}</summary><div class="tb-deploy-body">${full}${detail}</div></details></li>`;
+    // (une mise en ligne peut publier plusieurs enregistrements d'un coup : tous, dépliés)
+    const commits = Array.isArray(r.commits) && r.commits.length ? r.commits : [{ title: r.full || r.title, detail: r.detail }];
+    const more = commits.length > 1 ? ` <small>+ ${commits.length - 1} autre${commits.length > 2 ? 's' : ''}</small>` : '';
+    const head = `<span>${pill(k, w)} n° ${esc(r.n)} · ${esc(r.title)}${more}</span><span class="num">${esc(when(r.at))}</span>`;
+    const body = commits.map((c) => {
+      const t = commits.length > 1 || (c.title && c.title !== r.title) ? `<p class="tb-deploy-title">${esc(c.title || '')}</p>` : '';
+      return `${t}${c.detail ? `<p class="tb-deploy-text">${esc(c.detail)}</p>` : ''}`;
+    }).join('');
+    if (!body) return `<li>${head}</li>`;
+    return `<li class="tb-deploy"><details><summary>${head}</summary><div class="tb-deploy-body">${body}</div></details></li>`;
   }).join('') || `<li class="empty">${esc(s.deployError ? `Mises en ligne illisibles (${s.deployError}).` : 'Aucune mise en ligne lue.')}</li>`;
   const errs = (s.erreurs || []).slice(0, 6).map((e) => `<li><span>${esc(e.message)}</span><span class="num">${esc(e.fn)}</span><small>${esc(when(e.at))}</small></li>`).join('') || '<li class="empty">Aucune erreur ces 7 derniers jours.</li>';
   const mails = (s.emails || []).slice(0, 6).map((e) => `<li><span>${esc(e.what)}</span><span class="num">${esc(e.ref || '')}</span><small>${esc(when(e.at))} · ${esc(e.reason || '')}</small></li>`).join('') || '<li class="empty">Tous les e-mails sont partis.</li>';

@@ -82,7 +82,9 @@ export function recapOf(d, now = new Date(), extra = {}) {
       n: Number(ay.comptes) || 0, d7: Number(a.comptes && a.comptes.d7) || 0, total: Number(a.comptes && a.comptes.total) || 0,
       liste: (a.derniers || []).filter((c) => c && c.at && parisDay(c.at) === day).map((c) => ({ email: maskEmail(c.email), via: c.via === 'google' ? 'Google' : 'E-mail', confirme: !!c.confirme })),
     },
-    deploys: (extra.deploys || []).filter((r) => r && r.at && parisDay(r.at) === day).map((r) => ({ n: r.n, status: r.status, title: r.full || r.title || '', detail: r.detail || '', at: r.at })),
+    deploys: (extra.deploys || []).filter((r) => r && r.at && parisDay(r.at) === day).map((r) => ({ n: r.n, status: r.status, title: r.full || r.title || '', detail: r.detail || '', at: r.at,
+      // (tous les enregistrements publiés d'un coup ; sinon le seul dernier)
+      commits: Array.isArray(r.commits) && r.commits.length ? r.commits.map((c) => ({ title: String(c.title || ''), detail: String(c.detail || '') })) : [{ title: r.full || r.title || '', detail: r.detail || '' }] })),
     deployError: extra.deployError || null,
     parcours: (u && u.parcours) || [],
     erreurs24: Number(s.erreurs24) || 0,
@@ -161,10 +163,11 @@ export function recapEmail(r) {
   const deploys = r.deploys.length
     ? r.deploys.map((x, i) => {
       const colors = x.status === 'success' ? ['#e3ede7', C.accent] : x.status === 'failure' ? ['#fbeee9', C.argile] : ['#efebe3', C.ink2];
-      const detail = x.detail ? `<div style="font-family:${SANS};font-size:13px;line-height:1.55;color:${C.ink2};padding-top:5px;">${x.detail.split('\n').map((l) => esc(l)).join('<br>')}</div>` : '';
+      const text = (t) => (t ? `<div style="font-family:${SANS};font-size:13px;line-height:1.55;color:${C.ink2};padding-top:5px;">${t.split('\n').map((l) => esc(l)).join('<br>')}</div>` : '');
+      const parts = x.commits.map((c, k) => `<div style="font-family:${SANS};font-size:15px;line-height:1.45;color:${C.ink};font-weight:700;padding-top:${k ? 12 : 6}px;">${esc(c.title)}</div>${text(c.detail)}`).join('');
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="${i === r.deploys.length - 1 ? '' : `border-bottom:1px solid ${C.line};`}"><tr><td style="padding:12px 0;">
         <div>${pillHtml(DEPLOY[x.status] || x.status, colors[0], colors[1])}<span style="font-family:${SANS};font-size:12px;color:${C.muted};">n° ${esc(x.n)} · ${esc(hm(x.at))}</span></div>
-        <div style="font-family:${SANS};font-size:15px;line-height:1.45;color:${C.ink};font-weight:700;padding-top:6px;">${esc(x.title)}</div>${detail}</td></tr></table>`;
+        ${parts}</td></tr></table>`;
     }).join('')
     : empty(r.deployError ? `Mises en ligne illisibles (${r.deployError}).` : 'Aucune mise en ligne hier.');
 
@@ -216,7 +219,7 @@ export function recapEmail(r) {
     '', 'COMPTES',
     `Créés hier : ${n(r.comptes.n)}`, ...r.comptes.liste.map((c) => `- ${c.email} (${c.via}${c.confirme ? '' : ', non confirmée'})`),
     '', 'MISES EN LIGNE D’HIER',
-    ...(r.deploys.length ? r.deploys.flatMap((x) => [`- n° ${x.n} · ${DEPLOY[x.status] || x.status} · ${x.title}`, ...(x.detail ? x.detail.split('\n').map((l) => `    ${l}`) : [])]) : ['Aucune.']),
+    ...(r.deploys.length ? r.deploys.flatMap((x) => [`- n° ${x.n} · ${DEPLOY[x.status] || x.status}`, ...x.commits.flatMap((c) => [`  · ${c.title}`, ...(c.detail ? c.detail.split('\n').map((l) => `      ${l}`) : [])])]) : ['Aucune.']),
     '', 'SANTÉ DU SITE',
     `Erreurs hier : ${n(r.erreursHier.length)}`, ...r.erreursHier.map((e) => `- ${e.message} (${e.fn})`),
     `E-mails non partis hier : ${n(r.emailsHier.length)}`,
