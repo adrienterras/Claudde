@@ -19,6 +19,7 @@ export function parisNow(now = new Date()) {
 }
 export const parisDay = (iso) => parisNow(new Date(iso)).day;
 export const RECAP_HOUR = 7;
+export const RECAP_FROM = 'Atelier Gribouille <activite@ateliergribouille.art>';
 // à envoyer maintenant ? (entre 7 h et 8 h à Paris, et pas déjà parti aujourd'hui) ; last : le dernier envoi { at }
 export function recapDue(last, now = new Date()) {
   const p = parisNow(now);
@@ -219,6 +220,8 @@ export function recapEmail(r) {
     '', `Tableau de bord : ${SITE}/tableau-de-bord.html`,
   ].join('\n');
   return {
+    // (l'expéditeur du récapitulatif : distinct des commandes, pour le trier à part dans la messagerie)
+    from: RECAP_FROM,
     subject: `Récapitulatif du ${shortDay(r.day)}`,
     html: page({ compact: true, preheader: [watch.length ? watch.join(' · ') : 'Rien à surveiller', `CA hier ${euros(r.ventes.cents)}`, creees == null ? '' : `${n(creees)} œuvres créées`].filter(Boolean).join(' · '), title, body, footnote: 'Chaque matin à 7 h 10, tout le tableau de bord de la veille.' }),
     text,

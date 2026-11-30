@@ -131,6 +131,7 @@ test.describe('Commandes : calcul côté serveur', () => {
     expect(x.erreursHier).toEqual([{ fn: 'commande', message: 'boom', at: '2026-11-29T22:00:00Z' }]);
     const mail = r.recapEmail(x);
     expect(mail.subject).toBe('Récapitulatif du 29 novembre');
+    expect(mail.from).toBe('Atelier Gribouille <activite@ateliergribouille.art>');
     for (const part of [mail.html, mail.text]) {
       expect(part).toContain('ca•••@exemple.fr');
       expect(part).not.toContain('camille.martin');

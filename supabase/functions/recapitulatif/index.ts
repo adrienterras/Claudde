@@ -35,6 +35,7 @@ Deno.serve(async (req) => {
       lastCleanup(rest).catch(() => null),
     ]);
     const mail = recapEmail(recapOf(d || {}, new Date(), { deploys: (runs as any).list || [], deployError: (runs as any).error || null, nettoyage }));
+    if (env('RECAP_FROM')) mail.from = env('RECAP_FROM');
     const ok = await send(env('RECAP_TO') || shopAddress(), mail);
     return Response.json({ ok: true, sent: ok });
   } catch (e) {
