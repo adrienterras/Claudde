@@ -63,6 +63,21 @@ export function commitsOf(json, limit = 20) {
     return { title: msg.split('\n')[0].slice(0, 200), detail: deployDetail(msg) };
   }).filter((c) => c.title);
 }
+// la comparaison GitHub (base...tête) d'une mise en ligne. La clé de lecture n'a souvent que la permission
+// « Actions » : refusée (403/404), la comparaison est refaite sans clé (le dépôt est public).
+export async function githubCompare(base, head, headers, fetchFn = fetch) {
+  const url = `https://api.github.com/repos/${GITHUB_REPO}/compare/${base}...${head}`;
+  const get = async (h) => {
+    const r = await fetchFn(url, { headers: h, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) { const e = new Error(`api.github.com : ${r.status}`); e.status = r.status; throw e; }
+    return r.json();
+  };
+  try { return await get(headers); } catch (e) {
+    if (!headers.Authorization || (e.status !== 401 && e.status !== 403 && e.status !== 404)) throw e;
+    const anon = Object.assign({}, headers); delete anon.Authorization;
+    return get(anon);
+  }
+}
 // chaque mise en ligne avec tous ses enregistrements (compare : (base, tête) → la réponse de GitHub) ; sans
 // base ou en cas d'erreur, son seul dernier enregistrement
 export async function withCommits(list, compare) {

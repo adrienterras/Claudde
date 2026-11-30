@@ -119,7 +119,9 @@ l'accès et la double authentification sont communs avec le tableau de bord : `l
    Personal access tokens → **Fine-grained tokens** → Generate new token.
    - Nom : `Tableau de bord Atelier Gribouille` ; expiration : 1 an.
    - Repository access : **Only select repositories** → `adrienterras/Claudde`.
-   - Permissions → Repository permissions → **Actions : Read-only** (rien d'autre).
+   - Permissions → Repository permissions → **Actions : Read-only** et **Contents : Read-only** (rien
+     d'autre). Contents sert à lister tous les enregistrements publiés par une mise en ligne ; sans elle,
+     la liste est demandée sans clé (limite de GitHub vite atteinte), sinon seul le dernier s'affiche.
    - Copier la clé, puis Supabase → Edge Functions → **Secrets** → Add new secret →
      nom `GITHUB_TOKEN_LECTURE`, valeur : la clé.
 4. **Audience (Umami), facultatif** : Umami Cloud → Settings → **API keys** → Create key → copier la clé,

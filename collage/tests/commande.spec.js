@@ -465,6 +465,12 @@ test.describe('Tableau de bord : les sources extérieures, côté serveur', () =
     expect(full[1].commits).toEqual([{ title: 'B', detail: '' }]); // (comparaison vide : le dernier enregistrement)
     expect(full[2].commits).toEqual([{ title: 'A', detail: '' }]); // (pas de base : idem)
     expect((await t.withCommits([list[0]], async () => { throw new Error('GitHub'); }))[0].commits).toEqual([{ title: 'C', detail: '' }]);
+    // la clé de lecture refusée (permission « Actions » seule) : la comparaison est refaite sans clé
+    const calls = [];
+    const fakeFetch = async (url, o) => { calls.push([url, !!o.headers.Authorization]); return o.headers.Authorization ? { ok: false, status: 403 } : { ok: true, json: async () => ({ commits: [] }) }; };
+    expect(await t.githubCompare('aaa', 'ccc', { Accept: 'x', Authorization: 'Bearer k' }, fakeFetch)).toEqual({ commits: [] });
+    expect(calls).toEqual([['https://api.github.com/repos/adrienterras/Claudde/compare/aaa...ccc', true], ['https://api.github.com/repos/adrienterras/Claudde/compare/aaa...ccc', false]]);
+    await expect(t.githubCompare('a', 'b', { Authorization: 'Bearer k' }, async () => ({ ok: false, status: 500 }))).rejects.toThrow('500');
     // les jours : 30, du plus ancien à aujourd'hui, à l'heure de Paris (23 h 30 UTC = le lendemain à Paris)
     const days = t.lastDays(new Date('2026-11-27T23:30:00Z'));
     expect(days).toHaveLength(30);

@@ -7,7 +7,7 @@ import { ORIGINS } from '../_shared/commande.js';
 import { rest, dashboardOf, replier, storageDelete, SERVICE_KEY_KIND } from '../_shared/supabase.js';
 import { lastCleanup, cleanupDue, cleanStorage } from '../_shared/nettoyage.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
-import { stripeMode, deploysOf, withCommits, audienceOf, lastDays, GITHUB_REPO, GITHUB_BRANCH, UMAMI_API, UMAMI_SITE } from '../_shared/tableau.js';
+import { stripeMode, deploysOf, withCommits, githubCompare, audienceOf, lastDays, GITHUB_REPO, GITHUB_BRANCH, UMAMI_API, UMAMI_SITE } from '../_shared/tableau.js';
 
 journalFrom('tableau-de-bord');
 const env = (k: string) => Deno.env.get(k) || '';
@@ -25,7 +25,7 @@ async function deploys() {
   // (assez de mises en ligne pour retrouver la dernière réussie avant chacune des 5 montrées)
   const json = await getJson(`https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/pages.yml/runs?per_page=20&branch=${encodeURIComponent(GITHUB_BRANCH)}`, headers);
   // chacune avec tous les enregistrements qu'elle publie (depuis la mise en ligne réussie précédente)
-  return withCommits(deploysOf(json, 5), (base: string, head: string) => getJson(`https://api.github.com/repos/${GITHUB_REPO}/compare/${base}...${head}`, headers));
+  return withCommits(deploysOf(json, 5), (base: string, head: string) => githubCompare(base, head, headers));
 }
 
 async function audience() {
