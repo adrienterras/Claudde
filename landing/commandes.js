@@ -149,6 +149,7 @@ function openDetail(ref) {
   if (!o) return;
   lastFocus = document.activeElement;
   fillDetail(o);
+  if (hdIdx(o).length) hdRefresh(o).then(() => hdRefill(o.id));
   $('o-detail').hidden = false;
   document.documentElement.style.overflow = 'hidden';
   try { history.replaceState(history.state, '', `${location.pathname}${location.search}#${encodeURIComponent(o.ref)}`); } catch (e) { /* ignoré */ }
@@ -286,26 +287,88 @@ function fillDetail(o) {
 let hdJob = null; // { orderId, index, format, frame, pct, text, timer } : un fichier à la fois
 let hdMsg = null; // { orderId, index, text, err } : le dernier message, gardé quand le détail se redessine
 const HD_FORMATS = [['jpg', 'JPEG'], ['png', 'PNG'], ['pdf', 'PDF']];
+// les fichiers préparés d'avance par le serveur (voir supabase/functions/_shared/imprimerie.js) :
+// commande → { n° d'article: [formats] } ; relus à l'ouverture du détail, puis toutes les 15 s tant que
+// la préparation est en cours et le détail ouvert
+const hdFiles = new Map();
+let hdPoll = 0;
+const HD_WAIT_MS = 15 * 60e3; // (au-delà, la préparation automatique est considérée comme bloquée)
+const hdIdx = (o) => (o.items || []).map((it, i) => (it.product === 'hd' && it.compId ? i : -1)).filter((i) => i >= 0);
+const hdServerReady = (o, index) => { const f = (hdFiles.get(o.id) || {})[index] || []; return HD_FORMATS.every(([k]) => f.includes(k)); };
+const hdPreparing = (o) => !!o.hd_requested_at && Date.now() - Date.parse(o.hd_requested_at) < HD_WAIT_MS;
+async function hdRefresh(o) {
+  if (!A || !A.orders.hdFiles || !hdIdx(o).length || !HD_PAID.includes(o.status)) return;
+  try { hdFiles.set(o.id, await A.orders.hdFiles(o.id)); } catch (e) { console.error(e); }
+  // (tout est prêt, ou plus rien à attendre : on arrête de relire)
+  clearTimeout(hdPoll);
+  const waiting = hdIdx(o).some((i) => !hdServerReady(o, i)) && hdPreparing(o);
+  if (waiting) hdPoll = setTimeout(() => { if (!$('o-detail').hidden && $('od-title') && $('od-title').textContent === o.ref) hdRefresh(o).then(() => hdRefill(o.id)); }, 15000);
+}
 function hdBox(o, index) {
   const li = document.createElement('li');
   li.className = 'od-hd';
   const it = o.items[index];
+  const ready = hdServerReady(o, index);
   const busy = hdJob && hdJob.orderId === o.id && hdJob.index === index;
-  li.innerHTML = `<p class="od-hd-title">${esc(t('Votre fichier HD'))}</p>
-    <p class="od-hd-text">${esc(tf('300 dpi, aux dimensions de votre œuvre ({0}). Choisissez le format :', (it.label || '').replace(/^Fichier HD\s*/i, '') || t('taille achetée')))}</p>
-    <div class="od-hd-btns" role="group" aria-label="${esc(t('Format du fichier'))}"></div>
-    <p class="od-hd-help">${esc(t('JPEG : le plus léger, pour partager ou faire imprimer. PNG : sans aucune compression. PDF : à l’échelle, pour un imprimeur.'))}</p>`;
-  const btns = li.querySelector('.od-hd-btns');
-  HD_FORMATS.forEach(([f, label]) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'od-hd-btn';
-    b.dataset.format = f;
-    b.textContent = label;
-    b.disabled = !!hdJob;
-    b.onclick = () => startHD(o, index, f);
-    btns.appendChild(b);
-  });
+  const size = (it.label || '').replace(/^Fichier HD\s*/i, '') || t('taille achetée');
+  li.insertAdjacentHTML('beforeend', `<p class="od-hd-title">${esc(t('Votre fichier HD'))}</p>`);
+  const formatButtons = (onPick) => {
+    const btns = document.createElement('div');
+    btns.className = 'od-hd-btns';
+    btns.setAttribute('role', 'group');
+    btns.setAttribute('aria-label', t('Format du fichier'));
+    HD_FORMATS.forEach(([f, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'od-hd-btn';
+      b.dataset.format = f;
+      b.textContent = label;
+      b.disabled = !!hdJob;
+      b.onclick = () => onPick(f, b);
+      btns.appendChild(b);
+    });
+    return btns;
+  };
+  const help = `<p class="od-hd-help">${esc(t('JPEG : le plus léger, pour partager ou faire imprimer. PNG : sans aucune compression. PDF : à l’échelle, pour un imprimeur.'))}</p>`;
+  if (ready) {
+    // prêt sur le serveur, en pleine définition : un lien de téléchargement par format
+    li.insertAdjacentHTML('beforeend', `<p class="od-hd-text">${esc(tf('300 dpi, aux dimensions de votre œuvre ({0}). Choisissez le format :', size))}</p>`);
+    li.appendChild(formatButtons((f, b) => hdServerDownload(o, index, f, b)));
+    li.insertAdjacentHTML('beforeend', help);
+  } else if (hdPreparing(o) && !busy) {
+    li.insertAdjacentHTML('beforeend', `<p class="od-hd-text">${esc(t('Votre fichier HD est en préparation, en 300 dpi : en général quelques minutes. Nous vous écrivons dès qu’il est prêt ; vous pouvez aussi rester sur cette page.'))}</p>
+      <span class="od-hd-bar wait" aria-hidden="true"><i></i></span>`);
+  } else {
+    // pas (encore) préparé par le serveur : le relancer, ou le faire dans ce navigateur
+    if (o.hd_requested_at) {
+      li.insertAdjacentHTML('beforeend', `<p class="od-hd-text">${esc(t('La préparation automatique prend plus de temps que prévu.'))}</p>`);
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'od-hd-again';
+      again.textContent = t('Relancer la préparation');
+      again.disabled = !!hdJob;
+      again.onclick = async () => {
+        const idle = window.SiteAccount && window.SiteAccount.busy ? window.SiteAccount.busy(again, t('Relance…')) : () => {};
+        try {
+          await A.orders.hdRequest(o.id);
+          o.hd_requested_at = new Date().toISOString();
+          hdMsg = null;
+          await hdRefresh(o);
+        } catch (e) {
+          console.error(e);
+          hdMsg = { orderId: o.id, index, text: tf('Relance impossible : {0}', (e && e.message) || ''), err: true };
+        }
+        idle();
+        hdRefill(o.id);
+      };
+      li.appendChild(again);
+      li.insertAdjacentHTML('beforeend', `<p class="od-hd-text">${esc(tf('Ou faites-le tout de suite sur cet appareil (de préférence un ordinateur), aux dimensions de votre œuvre ({0}) :', size))}</p>`);
+    } else {
+      li.insertAdjacentHTML('beforeend', `<p class="od-hd-text">${esc(tf('300 dpi, aux dimensions de votre œuvre ({0}). Choisissez le format :', size))}</p>`);
+    }
+    li.appendChild(formatButtons((f) => startHD(o, index, f)));
+    li.insertAdjacentHTML('beforeend', help);
+  }
   if (busy) {
     const bar = document.createElement('div');
     bar.className = 'od-hd-progress';
@@ -315,6 +378,35 @@ function hdBox(o, index) {
   if (hdMsg && hdMsg.orderId === o.id && hdMsg.index === index) li.insertAdjacentHTML('beforeend', `<p class="od-hd-msg${hdMsg.err ? ' err' : ''}" role="status">${esc(hdMsg.text)}</p>`);
   if (!o.hd_downloaded_at && o.status === 'payee') li.insertAdjacentHTML('beforeend', `<p class="od-note">${esc(t('Une fois le fichier téléchargé, la commande ne peut plus être annulée.'))}</p>`);
   return li;
+}
+// le premier téléchargement noté par le serveur (la commande ne s'annule plus) ; une erreur n'empêche pas le fichier
+async function hdNoteDownload(o) {
+  try {
+    const r = await A.orders.hdDownloaded(o.id);
+    if (r) { o.hd_downloaded_at = r.hd_downloaded_at || o.hd_downloaded_at || new Date().toISOString(); if (r.status) o.status = r.status; }
+  } catch (err) { console.error(err); }
+}
+async function hdServerDownload(o, index, format, b) {
+  const idle = window.SiteAccount && window.SiteAccount.busy ? window.SiteAccount.busy(b, t('Préparation…')) : () => {};
+  hdMsg = null;
+  try {
+    const it = o.items[index];
+    const name = `${o.ref}-${String(it.title || 'oeuvre').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oeuvre'}-HD.${format}`;
+    const url = await A.orders.hdFileUrl(o.id, index, format, name);
+    // (le lien signé du stockage ; les essais, un fichier en data:)
+    if (!/^https:\/\//.test(String(url || '')) && !/^data:(image\/(jpeg|png)|application\/pdf);base64,/.test(String(url || ''))) throw new Error(t('lien de téléchargement invalide'));
+    await hdNoteDownload(o);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    hdMsg = { orderId: o.id, index, text: tf('Votre fichier HD est téléchargé ({0}). Vous pouvez le télécharger à nouveau ici, dans le format de votre choix.', (HD_FORMATS.find(([f]) => f === format) || [0, format])[1]) };
+  } catch (e) {
+    console.error(e);
+    hdMsg = { orderId: o.id, index, text: tf('Téléchargement impossible : {0}', (e && e.message) || ''), err: true };
+  }
+  idle();
+  hdRefill(o.id);
+  renderList();
 }
 function hdRepaint() {
   if (!hdJob) return;
@@ -383,14 +475,8 @@ window.addEventListener('message', async (e) => {
     const job = hdJob;
     const name = String(m.name || `fichier-hd.${job.format}`).replace(/[^A-Za-z0-9._-]/g, '-');
     // le premier téléchargement, noté par le serveur avant de donner le fichier
-    try {
-      const r = await A.orders.hdDownloaded(job.orderId);
-      const o = orders.find((x) => x.id === job.orderId);
-      if (o && r) { o.hd_downloaded_at = r.hd_downloaded_at || o.hd_downloaded_at || new Date().toISOString(); if (r.status) o.status = r.status; }
-    } catch (err) {
-      console.error(err);
-      // (le serveur n'a pas pu le noter : le fichier est donné quand même)
-    }
+    const o = orders.find((x) => x.id === job.orderId);
+    if (o) await hdNoteDownload(o);
     saveBlob(m.blob, name);
     const dpi = Number(m.dpi) || 0;
     hdEnd(dpi && dpi < 290

@@ -131,3 +131,11 @@ export async function storageRemove(bucket, paths) {
   if (!paths.length) return;
   await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}`, { method: 'DELETE', headers: serverHeaders(), body: JSON.stringify({ prefixes: paths }) }).catch(() => {});
 }
+// les noms des fichiers d'un dossier du stockage (sans les sous-dossiers), avec la clé serveur
+export async function storageList(bucket, folder) {
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${bucket}`, {
+    method: 'POST', headers: serverHeaders(), body: JSON.stringify({ prefix: `${folder}/`, limit: 200, offset: 0 }),
+  });
+  if (!r.ok) throw new Error(`stockage (${r.status}) : ${(await r.text()).slice(0, 200)}`);
+  return ((await r.json()) || []).filter((f) => f && f.id).map((f) => f.name);
+}

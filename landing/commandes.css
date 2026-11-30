@@ -118,3 +118,9 @@
 .od-hd-msg { font-size: .86rem; color: var(--accent); }
 .od-hd-msg.err { color: var(--argile); }
 .od-backstage { position: fixed; left: -12000px; top: 0; width: 1280px; height: 900px; border: 0; visibility: hidden; pointer-events: none; }
+.od-hd-bar.wait { position: relative; }
+.od-hd-bar.wait i { position: absolute; top: 0; bottom: 0; left: -35%; width: 35%; animation: od-hd-wait 1.4s ease-in-out infinite; }
+@keyframes od-hd-wait { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .od-hd-bar.wait i { animation: none; left: 0; width: 100%; opacity: .4; } }
+.od-hd-again { appearance: none; justify-self: start; border: 1px solid var(--ink); border-radius: 999px; padding: 10px 16px; background: var(--surface); font: inherit; font-size: .9rem; font-weight: 600; color: var(--ink); cursor: pointer; }
+.od-hd-again:hover { border-color: var(--accent); color: var(--accent); }

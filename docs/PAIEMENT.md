@@ -105,17 +105,36 @@ d'impression, fait sur place), statut et suivi, **Annuler et rembourser** jusqu'
 
 Un article **Fichier HD** n'a rien à imprimer ni à livrer : le client le télécharge dans **Mes commandes**
 (`commandes.html`), au format de son choix, **JPEG**, **PNG** ou **PDF** à l'échelle, à la taille achetée
-(avec la bordure blanche choisie), à 300 dpi dans la limite de la mémoire de l'appareil (un téléphone
-peut descendre sous 300 dpi : le message le dit et conseille un ordinateur). Le fichier est fait dans le
-navigateur du client : la page ouvre l'atelier dans un cadre invisible (`atelier/?mon-fichier-hd=<commande>
-&article=<n>&format=jpg|png|pdf&coulisse=1`), qui relit l'œuvre commandée du compte sans rien enregistrer
-sur l'appareil, et rend le fichier à la page.
+(avec la bordure blanche choisie), à 300 dpi.
+
+**Préparé d'avance (« l'imprimerie »).** Au paiement, `stripe-webhook` lance la tâche GitHub **Fichier HD**
+(`.github/workflows/fichier-hd.yml`, voir `supabase/functions/_shared/imprimerie.js`) : l'atelier s'ouvre
+dans un navigateur sans écran (`collage/tools/imprimerie.js`, `?imprimerie=1`), relit l'œuvre commandée et
+fait les trois fichiers, rangés dans le bucket privé **fichiers-hd** (`<commande>/<n° de l'article>.<jpg|png|pdf>`,
+lus par le client de la commande payée et par l'équipe seulement). Les demandes de la page au serveur passent
+par l'outil, qui y ajoute la clé serveur (lue avec `SUPABASE_ACCESS_TOKEN`) : la clé n'entre jamais dans la
+page. Puis la fonction **fichier-hd** (`action: 'pret'`) constate que tout est là, note la commande prête
+(`hd_ready_at`) et écrit au client « Votre fichier HD est prêt ». Compter 2 à 5 minutes. Le dépôt étant public,
+les minutes d'Actions ne coûtent rien ; les journaux de la tâche (publics) ne montrent que la référence de la
+commande et la taille des fichiers.
+
+- **Mise en place** : un jeton GitHub (fine-grained, dépôt `adrienterras/Claudde`, droit **Actions : Read and
+  write** seulement) dans les secrets des fonctions Supabase, sous le nom `GITHUB_TOKEN_ACTIONS`. Sans lui,
+  rien n'est lancé : le client fait le fichier dans son navigateur (ci-dessous).
+- **En attente** : Mes commandes montre « en préparation » et relit le dossier toutes les 15 s. Au-delà de
+  15 minutes sans fichiers, le client peut **relancer** (fonction `fichier-hd`, `action: 'relancer'`, une fois
+  toutes les 10 minutes au plus) ou **faire le fichier sur son appareil** : la page ouvre l'atelier dans un
+  cadre invisible (`atelier/?mon-fichier-hd=<commande>&article=<n>&format=…&coulisse=1`), qui relit l'œuvre
+  sans rien enregistrer sur l'appareil et rend le fichier à la page (300 dpi dans la limite de la mémoire :
+  un téléphone peut descendre plus bas, le message le dit).
+- **À la main** : onglet Actions → Fichier HD → Run workflow, avec l'identifiant de la commande (`forcer = 1`
+  refait les fichiers).
 
 Au premier téléchargement, la fonction `order_hd_download` (voir `supabase/schema.sql`) le note
 (`orders.hd_downloaded_at`) : la commande ne s'annule plus en ligne (`commande-annuler` refuse au client ;
 l'équipe peut toujours), et une commande de fichiers HD seulement passe **livrée**. Le client peut
 retélécharger ensuite, dans n'importe quel format. Une commande de fichiers HD seulement n'a pas de frise
-de livraison dans Mes commandes ; l'e-mail de confirmation l'invite à télécharger le fichier.
+de livraison dans Mes commandes.
 
 ## Commandes « Originaux » : le guide de découpe
 

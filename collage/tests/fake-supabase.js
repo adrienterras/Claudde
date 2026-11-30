@@ -16,7 +16,9 @@
   const setSession = (user) => { db.session = user ? { user, aal: 'aal1' } : null; persist(); emit(user ? 'SIGNED_IN' : 'SIGNED_OUT'); };
   const ok = (data) => Promise.resolve({ data, error: null });
   const ko = (message) => Promise.resolve({ data: null, error: { message } });
-  window.__fake = { calls: [], db, adminLog: [], forceRecovery: () => { emit('PASSWORD_RECOVERY'); } };
+  window.__fake = { calls: [], db, adminLog: [], forceRecovery: () => { emit('PASSWORD_RECOVERY'); },
+    // (comme la tâche GitHub « Fichier HD » : un fichier rangé avec la commande)
+    hdPut: (path, base64) => { db.files['fichiers-hd:' + path] = base64; persist(); } };
   const TOTP = '123456'; // (le code « affiché par l'application » dans les tests)
   const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
@@ -137,7 +139,25 @@
     async createSignedUrl(path) { return printsOk(path) && db.files[PRINTS + path] ? { data: { signedUrl: 'blob:fake/' + path }, error: null } : { data: null, error: { message: 'Object not found' } }; },
     async download(path) { return printsOk(path) && db.files[PRINTS + path] ? { data: new Blob([unb64(db.files[PRINTS + path])]), error: null } : { data: null, error: { message: 'Object not found' } }; },
   };
-  const storage = { from: (bucket) => (bucket === 'impressions' ? prints : {
+  // les fichiers HD préparés d'avance (bucket « fichiers-hd ») : lus par le client de la commande payée et
+  // par l'équipe ; écrits par le serveur seul (ici : window.__fake.hdPut, comme la tâche GitHub)
+  const HDF = 'fichiers-hd:';
+  const hdfOk = (path) => { const u = db.session && db.session.user; const o = db.rows.find((r) => r.__table === 'orders' && r.id === String(path).split('/')[0]); return !!o && (isStaff(u) || (u && o.user_id === u.id && ['payee', 'en_preparation', 'expediee', 'livree'].includes(o.status))); };
+  const hdfiles = {
+    async upload() { return { data: null, error: { message: 'new row violates row-level security policy' } }; },
+    async list(prefix) {
+      Object.assign(db.files, load('fake.files', {}));
+      if (!hdfOk(prefix + '/x')) return { data: [], error: null };
+      return { data: Object.keys(db.files).filter((p) => p.startsWith(HDF + prefix + '/')).map((p) => ({ name: p.slice(HDF.length + prefix.length + 1) })), error: null };
+    },
+    async createSignedUrl(path) {
+      if (!hdfOk(path) || !db.files[HDF + path]) return { data: null, error: { message: 'Object not found' } };
+      const type = { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' }[path.split('.').pop()] || 'application/octet-stream';
+      window.__fake.calls.push(['hd-url', path]);
+      return { data: { signedUrl: `data:${type};base64,${db.files[HDF + path]}` }, error: null };
+    },
+  };
+  const storage = { from: (bucket) => (bucket === 'impressions' ? prints : bucket === 'fichiers-hd' ? hdfiles : {
     async upload(path, blob) { db.files[path] = b64(await blob.arrayBuffer()); persist(); window.__fake.calls.push(['upload', path]); return { data: { path }, error: null }; },
     async download(path) {
       // (comme les règles du stockage : son dossier ; l'administrateur, le dossier d'un compte dont il a ouvert une œuvre)
@@ -279,6 +299,17 @@
         return ok({ id });
       }
       // l'annulation (le client tant que « payée », l'administrateur jusqu'à l'expédition) et le statut (administrateur)
+      // la relance de la préparation du fichier HD (comme la fonction « fichier-hd »)
+      if (name === 'fichier-hd' && body.action === 'relancer') {
+        const u = db.session && db.session.user;
+        if (!u) return fnError('connexion requise');
+        const o = db.rows.find((r) => r.__table === 'orders' && r.id === body.id);
+        if (!o || o.user_id !== u.id) return fnError('commande inconnue');
+        if (o.hd_requested_at && Date.now() - Date.parse(o.hd_requested_at) < 10 * 60e3) return fnError('votre fichier HD est en préparation : patientez quelques minutes');
+        o.hd_requested_at = new Date().toISOString(); persist();
+        window.__fake.calls.push(['hd-relance', o.id]);
+        return ok({ requested: true });
+      }
       if (name === 'commande-annuler' || name === 'commande-statut') {
         const u = db.session && db.session.user;
         if (!u) return fnError('connexion requise');

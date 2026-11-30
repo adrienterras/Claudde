@@ -843,6 +843,82 @@ test.describe('Comptes utilisateurs', () => {
     expect(await works()).toBe(worksBefore);
   });
 
+  test('fichier HD préparé d’avance (l’imprimerie) : en préparation, relancé, fait par l’atelier sans écran, puis téléchargé prêt', async ({ acc }) => {
+    test.setTimeout(300000);
+    const { page } = acc;
+    await page.goto('index.html?paiement=test');
+    await page.waitForFunction(() => window.AtelierGribouille && window.Account && window.Account.enabled);
+    await signUpAndIn(page, 'imprimerie@example.org', 'Rouge-Soleil-42', 'Lou');
+    await page.setInputFiles('#file', ['page-cutout.png', 'page-two.png'].map(fixture));
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length >= 2 && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    await page.evaluate(() => AtelierGribouille.setMode('impression'));
+    await openStep(page, 'export-section');
+    await page.locator('#add-cart').click();
+    await page.locator('#cart-add input[name="cart-prod"][value="hd"]').check({ force: true });
+    await page.locator('#cart-add .cart-hd [data-size="21x30"]').click();
+    await page.locator('#cart-add-ok').click();
+    await expect.poll(() => page.evaluate(() => window.__fake.db.rows.filter((r) => r.meta && r.meta.cart).length), { timeout: 60000 }).toBe(1);
+    if (!(await page.locator('#cart').isVisible())) await page.locator('.cart-btn-desk').click();
+    await page.locator('#cart-consent').check();
+    await page.locator('#cart-order').click();
+    await page.waitForURL(/commandes\.html\?commande=AG-/, { timeout: 30000 });
+    await expect.poll(() => page.evaluate(() => (window.__fake.db.rows.find((r) => r.__table === 'orders') || {}).status), { timeout: 60000 }).toBe('payee');
+    const order = await page.evaluate(() => window.__fake.db.rows.find((r) => r.__table === 'orders'));
+    const setOrder = (patch) => page.evaluate(([id, p]) => { const o = window.__fake.db.rows.find((r) => r.id === id); Object.assign(o, p); localStorage.setItem('fake.rows', JSON.stringify(window.__fake.db.rows)); }, [order.id, patch]);
+    // la préparation lancée il y a 20 minutes, sans fichier : elle a calé ; le client la relance
+    await setOrder({ hd_requested_at: new Date(Date.now() - 20 * 60e3).toISOString() });
+    await page.goto(`commandes.html#${order.ref}`);
+    const d = page.locator('#o-detail');
+    const box = d.locator('.od-hd');
+    await expect(box).toContainText('prend plus de temps que prévu', { timeout: 30000 });
+    await expect(box.locator('.od-hd-btn')).toHaveText(['JPEG', 'PNG', 'PDF']); // (ou le faire sur cet appareil)
+    await box.locator('.od-hd-again').click();
+    await expect(box).toContainText('en préparation', { timeout: 15000 });
+    await expect(box.locator('.od-hd-bar.wait')).toBeVisible();
+    await expect(box.locator('.od-hd-btn')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__fake.calls.filter((c) => c[0] === 'hd-relance').length)).toBe(1);
+    // l'imprimerie (tools/imprimerie.js) : l'atelier sans écran fait les trois fichiers, à 300 dpi
+    const works = () => page.evaluate(() => JSON.stringify(window.__fake.db.rows.filter((r) => !r.__table).map((r) => [r.id, JSON.stringify(r.meta)]).sort()));
+    const worksBefore = await works();
+    // (la même page : le faux serveur y est branché ; ici il suit les règles du compte, la session du client ;
+    // en ligne, l'outil donne à la page l'accès du serveur)
+    await page.goto('index.html?imprimerie=1');
+    await page.waitForFunction(() => window.AtelierImprimerie && window.Account && window.Account.enabled && window.Account.user());
+    const got = [];
+    const onDl = (x) => got.push(x);
+    page.on('download', onDl);
+    const made = await page.evaluate(([c, it, ref]) => window.AtelierImprimerie(c, it, ['jpg', 'png', 'pdf'], ref), [order.items[0].compId, order.items[0], order.ref]);
+    expect(made.map((m) => m.format)).toEqual(['jpg', 'png', 'pdf']);
+    made.forEach((m) => expect(m.dpi).toBeGreaterThanOrEqual(290));
+    await expect.poll(() => got.length, { timeout: 60000 }).toBe(3);
+    page.off('download', onDl);
+    const MAGIC = { jpg: [0xff, 0xd8], png: [0x89, 0x50], pdf: [0x25, 0x50] };
+    for (const m of made) {
+      const dl = got.find((x) => x.suggestedFilename() === m.name);
+      const bytes = require('fs').readFileSync(await dl.path());
+      expect([bytes[0], bytes[1]]).toEqual(MAGIC[m.format]);
+      // (rangés comme le fait l'outil ; ici leurs premiers octets seulement : le faux stockage tient dans la page)
+      await page.evaluate(([p, b]) => window.__fake.hdPut(p, b), [`${order.id}/0.${m.format}`, bytes.subarray(0, 4096).toString('base64')]);
+    }
+    expect(await works()).toBe(worksBefore); // (rien d'enregistré par l'imprimerie)
+    // prêts : Mes commandes les voit ; un lien par format
+    await page.goto(`commandes.html#${order.ref}`);
+    await expect(box.locator('.od-hd-btn')).toHaveText(['JPEG', 'PNG', 'PDF'], { timeout: 30000 });
+    await expect(box).toContainText('300 dpi');
+    await expect(box.locator('.od-hd-bar')).toHaveCount(0);
+    const dl = page.waitForEvent('download');
+    await box.locator('[data-format="png"]').click();
+    const f = await dl;
+    expect(f.suggestedFilename()).toMatch(new RegExp(`^${order.ref}-.*-HD\\.png$`));
+    await expect(box.locator('.od-hd-msg')).toContainText('téléchargé (PNG)');
+    expect(await page.evaluate(() => window.__fake.calls.filter((c) => c[0] === 'hd-url').map((c) => c[1]))).toEqual([`${order.id}/0.png`]);
+    const after = await page.evaluate((id) => window.__fake.db.rows.find((r) => r.id === id), order.id);
+    expect(after.status).toBe('livree');
+    await expect(d.locator('.od-cancel')).toHaveCount(0);
+    // (le client voit ses trois fichiers rangés)
+    expect(await page.evaluate(async (id) => (await window.supabase.createClient().storage.from('fichiers-hd').list(id)).data.length, order.id)).toBe(3);
+  });
+
   test('Originaux : le guide de découpe est fait à l’ajout au panier, rangé avec la commande, joint à la confirmation ; l’équipe le télécharge et le renvoie', async ({ acc }) => {
     test.setTimeout(240000);
     const { page } = acc;

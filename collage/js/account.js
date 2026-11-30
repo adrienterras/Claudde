@@ -818,12 +818,30 @@
     if (!user) return [];
     const cols = 'id, ref, status, created_at, paid_at, items, subtotal_cents, shipping_cents, total_cents, delivery, carrier, tracking, shipping, cancelled_at';
     const read = (c) => client.from('orders').select(c).eq('user_id', user.id).order('created_at', { ascending: false }).range(0, 49);
-    let { data, error } = await read(`${cols}, hd_downloaded_at`);
-    // (la colonne du fichier HD téléchargé pas encore créée sur le serveur : la liste sans elle)
-    if (error && /hd_downloaded_at/.test(error.message || '')) ({ data, error } = await read(cols));
+    let { data, error } = await read(`${cols}, hd_downloaded_at, hd_requested_at, hd_ready_at`);
+    // (les colonnes du fichier HD pas encore créées sur le serveur : la liste sans elles)
+    if (error && /hd_(downloaded|requested|ready)_at/.test(error.message || '')) ({ data, error } = await read(cols));
     err(error);
     return data || [];
   }
+  // le fichier HD acheté, préparé d'avance par le serveur (bucket « fichiers-hd », que seuls le client de la
+  // commande payée et l'équipe lisent) : les fichiers prêts ({ index: [formats] }), un lien pour en
+  // télécharger un (signé, 10 minutes), et la relance de la préparation (fonction « fichier-hd »)
+  const HD_FILES = 'fichiers-hd';
+  async function ordersHdFiles(orderId) {
+    if (!user || !/^[0-9a-f-]{36}$/.test(String(orderId))) return {};
+    const { data, error } = await client.storage.from(HD_FILES).list(orderId);
+    if (error) return {};
+    const out = {};
+    (data || []).forEach((f) => { const m = /^(\d+)\.(jpg|png|pdf)$/.exec(f.name || ''); if (m) (out[m[1]] = out[m[1]] || []).push(m[2]); });
+    return out;
+  }
+  async function ordersHdUrl(orderId, index, format, name) {
+    const { data, error } = await client.storage.from(HD_FILES).createSignedUrl(`${orderId}/${Number(index) || 0}.${format}`, 600, { download: name || true });
+    err(error);
+    return data.signedUrl;
+  }
+  const ordersHdRequest = (id) => fnCall('fichier-hd', { id, action: 'relancer' });
   // le fichier HD acheté, téléchargé pour la première fois : noté par le serveur (la commande ne s'annule
   // plus ; une commande de fichiers HD seulement passe « livrée ») ; rend la commande à jour
   async function ordersHdDownloaded(id) {
@@ -960,7 +978,7 @@
     isAdmin, canDashboard, adminList, adminPage: ADMIN_PAGE, mfaState, mfaEnroll, mfaPending, mfaVerify, dashboard,
     limits: { max: WORK_MAX, keepDays: WORK_KEEP_DAYS },
     exports: { list: exportsList, put: exportPut, url: exportUrl, blob: exportBlob, del: exportDel },
-    orders: { checkout: ordersCheckout, list: ordersList, hdDownloaded: ordersHdDownloaded, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },
+    orders: { checkout: ordersCheckout, list: ordersList, hdDownloaded: ordersHdDownloaded, hdFiles: ordersHdFiles, hdFileUrl: ordersHdUrl, hdRequest: ordersHdRequest, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },
     contactEmail: cfg.contactEmail || '',
   };
 })();

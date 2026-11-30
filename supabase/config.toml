@@ -27,3 +27,6 @@ verify_jwt = false
 # boutique, une fois par jour au plus, entre 7 h et 8 h à Paris
 [functions.recapitulatif]
 verify_jwt = false
+
+[functions.fichier-hd]
+verify_jwt = false

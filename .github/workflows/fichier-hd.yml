@@ -1,0 +1,51 @@
+# Fait les fichiers HD (JPEG, PNG, PDF à 300 dpi) d'une commande « Fichier HD » et les range avec elle :
+# l'atelier s'ouvre dans un navigateur sans écran (collage/tools/imprimerie.js). Lancé au paiement par le
+# serveur (supabase/functions/_shared/imprimerie.js, jeton GITHUB_TOKEN_ACTIONS), ou à la main depuis
+# l'onglet Actions avec l'identifiant de la commande.
+name: Fichier HD
+
+on:
+  workflow_dispatch:
+    inputs:
+      commande:
+        description: Identifiant de la commande (uuid)
+        required: true
+      forcer:
+        description: Refaire les fichiers déjà là (1 = oui)
+        required: false
+        default: '0'
+
+permissions:
+  contents: read
+
+# (une commande à la fois ; deux demandes pour la même commande : la seconde attend la première)
+concurrency:
+  group: fichier-hd-${{ inputs.commande }}
+  cancel-in-progress: false
+
+jobs:
+  fichier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # (la clé d'accès Supabase, rangée avec la publication du site)
+    environment: production
+    defaults:
+      run:
+        working-directory: collage
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: collage/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Faire et ranger les fichiers HD
+        env:
+          COMMANDE: ${{ inputs.commande }}
+          FORCER: ${{ inputs.forcer }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node tools/imprimerie.js

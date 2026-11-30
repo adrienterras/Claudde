@@ -93,6 +93,40 @@ test.describe('Commandes : calcul côté serveur', () => {
     await expect(s.storageGet('drawings', `${uid}/../../../../../rest/v1/orders`)).rejects.toThrow('chemin de fichier refusé');
   });
 
+  test('fichier HD préparé d’avance : les articles HD, les trois formats prêts, le lancement de la tâche GitHub, les e-mails', async () => {
+    const h = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'imprimerie.js')).href);
+    const e = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'emails.js')).href);
+    const order = { id: '11111111-1111-4111-8111-111111111111', ref: 'AG-261130-HDHD', items: [{ product: 'print', title: 'A', label: 'Affiche', qty: 1, unit: 39 }, { product: 'hd', title: 'B', label: 'Fichier HD 50 × 70 cm', qty: 1, unit: 29 }], total_cents: 6800, subtotal_cents: 6800 };
+    expect(h.hdIndexes(order)).toEqual([1]);
+    expect(h.hdPath(order.id, 1, 'png')).toBe(`${order.id}/1.png`);
+    expect(h.hdReady(order, ['1.jpg', '1.png'])).toBe(false);
+    expect(h.hdReady(order, ['1.jpg', '1.png', '1.pdf', '0.jpg'])).toBe(true);
+    expect(h.hdReady({ items: [{ product: 'print' }] }, ['0.jpg', '0.png', '0.pdf'])).toBe(false);
+    // sans jeton : rien n'est lancé ; avec : la tâche « Fichier HD » de la branche publiée, pour cette commande
+    expect(await h.dispatchHD(order.id, '')).toBe(false);
+    const calls = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => { calls.push([url, init]); return new Response(null, { status: 204 }); };
+    try { expect(await h.dispatchHD(order.id, 'jeton')).toBe(true); } finally { globalThis.fetch = realFetch; }
+    expect(calls[0][0]).toBe('https://api.github.com/repos/adrienterras/Claudde/actions/workflows/fichier-hd.yml/dispatches');
+    expect(JSON.parse(calls[0][1].body)).toEqual({ ref: 'claude/children-drawings-art-app-kr5f77', inputs: { commande: order.id } });
+    expect(calls[0][1].headers.Authorization).toBe('Bearer jeton');
+    await expect(h.dispatchHD('pas-une-commande', 'jeton')).rejects.toThrow('commande inconnue');
+    // les e-mails : confirmation d'un fichier HD seul, en préparation ; puis « Votre fichier HD est prêt »
+    const hdOnly = Object.assign({}, order, { items: [order.items[1]], total_cents: 2900, hd_requested_at: '2026-11-30T10:00:00Z' });
+    const c = e.customerEmail('payee', hdOnly, null, {});
+    expect(c.text).toContain('Votre fichier HD est en préparation');
+    expect(c.text).not.toContain('Nous allons imprimer');
+    expect(c.html).not.toContain('Adresse de livraison');
+    const ready = e.customerEmail('fichier_hd', hdOnly, null, {});
+    expect(ready.subject).toBe('Votre fichier HD est prêt (AG-261130-HDHD)');
+    expect(ready.text).toContain('JPEG, PNG ou PDF');
+    expect(ready.html).toContain('Télécharger mon fichier HD');
+    expect(ready.html).toContain('commandes.html#AG-261130-HDHD');
+    // (sans préparation d'avance : téléchargé dans Mes commandes, fait dans le navigateur)
+    expect(e.customerEmail('payee', Object.assign({}, hdOnly, { hd_requested_at: null }), null, {}).text).toContain('Votre fichier HD est prêt : téléchargez-le depuis Mes commandes');
+  });
+
   test('récapitulatif du matin : 7 h 10 à Paris, une fois par jour ; les chiffres de la veille ; adresses masquées', async () => {
     const r = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'recap.js')).href);
     // l'heure de Paris : en hiver, 6 h 10 UTC = 7 h 10 (envoi) et 5 h 10 UTC = 6 h 10 (rien) ; en été, l'inverse

@@ -9,6 +9,7 @@ import { rest, thumbsOf, storageGet, storagePut } from '../_shared/supabase.js';
 import { orderLog } from '../_shared/historique.js';
 import { GUIDE_PRODUCTS, guidePath, guideAttachments, guideSourceOk, isPdf } from '../_shared/guides.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
+import { hdIndexes, dispatchHD } from '../_shared/imprimerie.js';
 
 journalFrom('stripe-webhook');
 
@@ -72,6 +73,13 @@ async function paid(session: any) {
     meta.ordered = true;
     meta.order = orderTrace(it, order, at, order.consent);
     await rest('PATCH', `compositions?id=eq.${row.id}`, { meta, name: `${order.ref} · ${it.title}`.slice(0, 80) });
+  }
+  // le fichier HD acheté : sa préparation est lancée tout de suite (GitHub Actions, voir _shared/imprimerie.js) ;
+  // sans jeton ou si GitHub refuse, le client peut le faire dans son navigateur depuis Mes commandes
+  if (hdIndexes(order).length) {
+    try {
+      if (await dispatchHD(id, Deno.env.get('GITHUB_TOKEN_ACTIONS') || '')) await rest('PATCH', `orders?id=eq.${id}`, { hd_requested_at: new Date().toISOString() });
+    } catch (e) { console.error('fichier HD', e); await journal('erreur', `fichier HD : ${errText(e)}`, order.ref); }
   }
   // les e-mails : la confirmation au client, la nouvelle commande à la boutique (sans clé Resend : rien)
   const [saved] = (await rest('GET', `orders?id=eq.${id}&select=*`)) || [];

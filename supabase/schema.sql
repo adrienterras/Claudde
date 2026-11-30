@@ -641,6 +641,22 @@ grant execute on function public.order_log_hd(uuid, integer, integer) to authent
 -- commande ne s'annule plus en ligne (contenu numérique fourni : voir commande-annuler), et une commande
 -- qui n'a que des fichiers HD passe « livrée ». Le client seulement, pour sa commande payée.
 alter table public.orders add column if not exists hd_downloaded_at timestamptz;
+-- (préparé d'avance par GitHub Actions, voir supabase/functions/_shared/imprimerie.js : lancé à hd_requested_at,
+-- prêt à hd_ready_at ; les fichiers dans le bucket privé « fichiers-hd », <commande>/<n° de l'article>.<jpg|png|pdf>,
+-- écrits par le serveur seul, lus par le client de la commande payée et par l'équipe)
+alter table public.orders add column if not exists hd_requested_at timestamptz;
+alter table public.orders add column if not exists hd_ready_at timestamptz;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('fichiers-hd', 'fichiers-hd', false, 524288000, array['image/jpeg', 'image/png', 'application/pdf'])
+  on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "fichiers-hd: lecture" on storage.objects;
+create policy "fichiers-hd: lecture" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'fichiers-hd' and (
+    public.is_staff()
+    or exists (select 1 from public.orders o
+               where o.id::text = (storage.foldername(name))[1] and o.user_id = auth.uid()
+                 and o.status in ('payee', 'en_preparation', 'expediee', 'livree'))));
 create or replace function public.order_hd_download(p_order uuid)
 returns jsonb
 language plpgsql

@@ -101,7 +101,7 @@ jobs:
           REF="$(sed -n "s#.*supabaseUrl: 'https://\([a-z0-9]*\)\.supabase\.co'.*#\1#p" collage/config.js)"
           if [ -z "$REF" ]; then echo "::error::Projet Supabase introuvable dans collage/config.js"; exit 1; fi
           S="deploy/outils-supabase/node_modules/.bin/supabase"
-          for f in commande stripe-webhook commande-statut commande-annuler partage tableau-de-bord facture recapitulatif; do
+          for f in commande stripe-webhook commande-statut commande-annuler partage tableau-de-bord facture recapitulatif fichier-hd; do
             ok=0
             for i in 1 2 3; do
               $S functions deploy "$f" --project-ref "$REF" --no-verify-jwt && { ok=1; break; }

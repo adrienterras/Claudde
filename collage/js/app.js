@@ -46,7 +46,7 @@
   // avant que ces paramètres ne s'effacent)
   // la gestion des commandes est sur une page du site (les anciens liens des e-mails y mènent)
   if (/[?&]gestion-commandes\b/.test(location.search)) location.replace('../gestion-commandes.html');
-  const ACCOUNT_ARRIVAL = /[?&](compte|commandes|connexion|panier|commande=|recommander=|partage=|commande-oeuvre=|fichier-hd=|mon-fichier-hd=)/.test(location.search);
+  const ACCOUNT_ARRIVAL = /[?&](compte|commandes|connexion|panier|commande=|recommander=|partage=|commande-oeuvre=|fichier-hd=|mon-fichier-hd=|imprimerie=1)/.test(location.search);
   // recommander une œuvre (depuis Mes commandes) : l'œuvre commandée se rouvre ; ni l'œuvre en cours ni la
   // dernière du compte ne se rouvrent ou ne se proposent à sa place (elles restent dans Mes œuvres)
   const REORDER = /[?&]recommander=/.test(location.search);
@@ -56,7 +56,7 @@
   const STAFF_TASK = /[?&](commande-oeuvre|fichier-hd)=/.test(location.search);
   // le client, depuis Mes commandes : le fichier HD qu'il a acheté, au format choisi (voir clientHD)
   const CLIENT_HD = /[?&]mon-fichier-hd=/.test(location.search);
-  const ARRIVAL_TASK = REORDER || !!SHARE_TOKEN || STAFF_TASK || CLIENT_HD;
+  const ARRIVAL_TASK = REORDER || !!SHARE_TOKEN || STAFF_TASK || CLIENT_HD || /[?&]imprimerie=1\b/.test(location.search);
   let genHintSeen = false; // la note « Cliquez pour générer… » a servi pendant cette visite
   const lsSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* ignoré */ } };
   // Échappe toute donnée (nom de fichier, titre, réponse de Claude, ligne de la base) insérée dans du HTML.
@@ -9890,44 +9890,67 @@ Réponds uniquement avec ce JSON :
     const rec = await restoreComposition(`cloud:${it.compId}`);
     if (!rec || !state.comp) { staffSay(tr('Votre œuvre n’a pas pu être rouverte. Réessayez dans un instant.')); return; }
     busyOn(tr`Fichier HD de ${order.ref}`);
-    const step = (text, pct) => backstage({ kind: 'progress', text, pct });
     try {
-      const { w, h, sheet } = orderSheet(it);
-      const comp = printCopy(state.comp, w, h);
-      const W = sheet ? sheet.W : w, H = sheet ? sheet.H : h;
-      const ex = { comp, W, H, ox: sheet ? sheet.ox : 0, oy: sheet ? sheet.oy : 0 };
-      const target = 300 / 2.54;
-      let blob = null, dpi = 300;
-      if (fmt === 'pdf') {
-        // (300 dpi dans la limite de la mémoire de l'appareil, comme le fichier de l'équipe)
-        let s = target;
-        if (W * H * s * s > MAX_PIXELS()) s = Math.sqrt(MAX_PIXELS() / (W * H));
-        dpi = Math.round(s * 2.54);
-        step(tr('Images en haute définition…'), 20);
-        await hydrateHD(comp, s);
-        step(tr('Netteté des dessins…'), 45);
-        await sharpenHD(comp, s);
-        step(tr('Assemblage du PDF…'), 65);
-        await tick();
-        blob = await exportPdf(comp, s, sheet);
-        releaseHD();
-      } else {
-        let s = target;
-        if (W * H * s * s > MAX_PIXELS()) s = Math.sqrt(MAX_PIXELS() / (W * H));
-        step(tr('Images en haute définition…'), 20);
-        const r = await renderRaster(ex, s, HD_TYPES[fmt], (text) => step(text, 60));
-        blob = r.blob;
-        dpi = Math.round(r.scale * 2.54);
-      }
-      step(tr('Fichier prêt…'), 95);
-      const name = `${order.ref}-${(it.title || 'oeuvre').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oeuvre'}-HD.${fmt}`;
-      backstage({ kind: 'done', blob, name, dpi, format: fmt, text: tr`Votre fichier HD est prêt (${dpi} dpi).` });
+      const { blob, dpi } = await buildHD(it, fmt, (text, pct) => backstage({ kind: 'progress', text, pct }));
+      backstage({ kind: 'progress', text: tr('Fichier prêt…'), pct: 95 });
+      backstage({ kind: 'done', blob, name: hdFileName(order.ref, it, fmt), dpi, format: fmt, text: tr`Votre fichier HD est prêt (${dpi} dpi).` });
       window.Atelier.track('Fichier HD client', { format: fmt });
     } catch (e) {
       console.error(e);
       releaseHD();
       staffSay(tr`Le fichier HD n’a pas pu être fait sur cet appareil : ${(e && e.message) || ''}`);
     } finally { busyOff(); }
+  }
+  // le fichier d'un article « Fichier HD » (l'œuvre ouverte, state.comp) : à la taille achetée (bordure
+  // blanche comprise), à 300 dpi dans la limite de la mémoire de l'appareil ; { blob, dpi }
+  async function buildHD(it, fmt, step) {
+    const { w, h, sheet } = orderSheet(it);
+    const comp = printCopy(state.comp, w, h);
+    const W = sheet ? sheet.W : w, H = sheet ? sheet.H : h;
+    let s = 300 / 2.54;
+    if (W * H * s * s > MAX_PIXELS()) s = Math.sqrt(MAX_PIXELS() / (W * H));
+    try {
+      if (fmt === 'pdf') {
+        step(tr('Images en haute définition…'), 20);
+        await hydrateHD(comp, s);
+        step(tr('Netteté des dessins…'), 45);
+        await sharpenHD(comp, s);
+        step(tr('Assemblage du PDF…'), 65);
+        await tick();
+        return { blob: await exportPdf(comp, s, sheet), dpi: Math.round(s * 2.54) };
+      }
+      step(tr('Images en haute définition…'), 20);
+      const r = await renderRaster({ comp, W, H, ox: sheet ? sheet.ox : 0, oy: sheet ? sheet.oy : 0 }, s, HD_TYPES[fmt], (text) => step(text, 60));
+      return { blob: r.blob, dpi: Math.round(r.scale * 2.54) };
+    } finally { releaseHD(); }
+  }
+  const hdFileName = (ref, it, fmt) => `${ref}-${(it.title || 'oeuvre').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oeuvre'}-HD.${fmt}`;
+  // L'imprimerie : la tâche « Fichier HD » de GitHub Actions (tools/imprimerie.js) ouvre l'atelier dans un
+  // navigateur sans écran (?imprimerie=1, piloté par Playwright : navigator.webdriver), relit l'œuvre
+  // commandée (l'outil donne à cette page l'accès du serveur) et fait chaque format, téléchargé ; l'outil
+  // les range ensuite avec la commande. Rien ne s'enregistre ici (state.resuming reste levé).
+  const IMPRIMERIE = /[?&]imprimerie=1\b/.test(location.search) && navigator.webdriver === true;
+  if (IMPRIMERIE) {
+    window.AtelierImprimerie = async (compId, it, formats, ref) => {
+      if (!/^[0-9a-f-]{8,40}$/.test(String(compId))) throw new Error('œuvre inconnue');
+      clearStage();
+      state.resuming = true;
+      const rec = await restoreComposition(`cloud:${compId}`);
+      if (!rec || !state.comp) throw new Error('œuvre impossible à rouvrir');
+      const out = [];
+      for (const fmt of formats) {
+        if (!HD_TYPES[fmt]) continue;
+        const { blob, dpi } = await buildHD(it, fmt, () => {});
+        const name = hdFileName(ref || 'AG', it, fmt);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
+        out.push({ format: fmt, name, dpi, size: blob.size });
+      }
+      return out;
+    };
   }
   if (CLIENT_HD) {
     backstage({ kind: 'progress', text: tr('Ouverture de l’atelier…'), pct: 2 });
