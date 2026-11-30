@@ -176,8 +176,9 @@ test('site : connexion sans quitter la page, création de compte puis accueil ; 
     await page.locator('#accm-submit').click();
     // le compte créé : retour à l'accueil, un bandeau le dit (une seule fois)
     await expect(page).toHaveURL('http://accueil.test/');
+    await expect(page.locator('.acc-notice h2')).toHaveText('Bienvenue à l’atelier !');
     await expect(page.locator('.acc-notice')).toContainText('Votre compte est créé');
-    await page.locator('.acc-notice button').click();
+    await page.locator('.acc-notice .btn').click();
     await expect(page.locator('.acc-notice')).toHaveCount(0);
     await page.goto(home);
     await expect(page.locator('.acc-notice')).toHaveCount(0);

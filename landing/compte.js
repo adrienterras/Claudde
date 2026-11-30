@@ -98,10 +98,13 @@
     .acc-modal .status:empty { display: none; }
     .acc-modal .legal { margin: 2px 0 0; font-size: .74rem; color: var(--muted); text-align: center; }
     #auth-captcha[hidden] { display: none; }
-    .acc-notice { position: fixed; z-index: 65; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); display: flex; align-items: flex-start; gap: 10px; padding: 14px 12px 14px 18px; background: var(--craie); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px -18px rgba(43, 42, 34, .45); font-family: var(--f-body); font-size: .95rem; line-height: 1.45; }
-    .acc-notice p { margin: 0; flex: 1; }
-    .acc-notice button { flex: none; width: 32px; height: 32px; margin: -4px 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); font-size: 1.4rem; line-height: 1; cursor: pointer; }
-    .acc-notice button:hover { background: var(--surface-2); }
+    .acc-notice .card { width: min(380px, 100%); padding: 34px 26px 24px; text-align: center; justify-items: center; gap: 14px; }
+    .acc-notice .ico { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+    .acc-notice .ico svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .acc-notice p { margin: 0; color: var(--ink-2); font-size: .98rem; line-height: 1.55; }
+    .acc-notice p b { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+    .acc-notice .hint { color: var(--muted); font-size: .84rem; }
+    .acc-notice .btn { margin-top: 6px; }
   `;
   const CART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.2l2.1 10.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.4"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg>';
   const GOOGLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.3-.2-1.9H12v3.7h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" stroke="none"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" stroke="none"/><path d="M6.4 13.9A6 6 0 0 1 6.1 12c0-.7.1-1.3.3-1.9V7.5H3.1A10 10 0 0 0 2 12c0 1.6.4 3.1 1.1 4.5l3.3-2.6z" fill="#FBBC05" stroke="none"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z" fill="#EA4335" stroke="none"/></svg>';
@@ -321,10 +324,11 @@
           return A.signUpEmail(em, pw, nm, `${location.origin}/`);
         }).then((r) => {
           if (window.Atelier && window.Atelier.track) window.Atelier.track('Inscription', { via: 'email' });
-          const msg = r && r.needsConfirm ? trFn`Compte créé : confirmez votre e-mail avec le lien envoyé à ${em}, puis connectez-vous.` : t('Votre compte est créé. Bienvenue à l’atelier !');
-          if (r && r.needsConfirm) setMode('signin');
-          // retour à l'accueil, le message en bandeau (déjà sur l'accueil : la fenêtre se ferme)
-          try { sessionStorage.setItem(NOTICE_KEY, JSON.stringify({ text: msg, at: Date.now() })); } catch (e) { /* ignoré */ }
+          const confirm = !!(r && r.needsConfirm);
+          const msg = confirm ? trFn`Compte créé : confirmez votre e-mail avec le lien envoyé à ${em}, puis connectez-vous.` : '';
+          if (confirm) setMode('signin');
+          // retour à l'accueil, où une fenêtre dit la suite (déjà sur l'accueil : elle remplace celle-ci)
+          try { sessionStorage.setItem(NOTICE_KEY, JSON.stringify({ confirm, email: em, at: Date.now() })); } catch (e) { /* ignoré */ }
           if (isHome()) { closeModal(); showNotice(); } else location.assign('/');
           return msg;
         }), (m) => m);
@@ -365,25 +369,40 @@
   // le bandeau de l'accueil après la création d'un compte (laissé par la fenêtre, une seule fois)
   const NOTICE_KEY = 'atelier-gribouille:site-notice';
   const isHome = () => /^\/(index\.html)?$/.test(location.pathname);
+  const MAIL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></svg>';
+  const HELLO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
   function showNotice() {
     let n = null;
     try { n = JSON.parse(sessionStorage.getItem(NOTICE_KEY) || 'null'); sessionStorage.removeItem(NOTICE_KEY); } catch (e) { /* ignoré */ }
-    if (!n || typeof n.text !== 'string' || !n.text || !(Date.now() - n.at < 10 * 60e3)) return;
+    if (!n || !(Date.now() - n.at < 10 * 60e3)) return;
     addStyle();
     const old = document.querySelector('.acc-notice');
     if (old) old.remove();
-    const box = document.createElement('div');
-    box.className = 'acc-notice';
-    box.setAttribute('role', 'status');
-    const p = document.createElement('p');
-    p.textContent = n.text;
-    const x = document.createElement('button');
-    x.type = 'button';
-    x.setAttribute('aria-label', t('Fermer'));
-    x.textContent = '×';
-    x.onclick = () => box.remove();
-    box.append(p, x);
+    const box = el('div', { class: 'acc-modal acc-notice', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'acc-notice-title' });
+    const card = el('div', { class: 'card' });
+    const ico = el('span', { class: 'ico' });
+    ico.innerHTML = n.confirm ? MAIL_ICON : HELLO_ICON;
+    const h = el('h2', { id: 'acc-notice-title', text: n.confirm ? t('Votre compte est créé') : t('Bienvenue à l’atelier !') });
+    const p = el('p');
+    if (n.confirm && typeof n.email === 'string' && n.email) {
+      // (l'adresse en gras, insérée comme texte)
+      const [before, after] = t('Pour l’activer, ouvrez le lien que nous venons d’envoyer à {0}, puis connectez-vous.').split('{0}');
+      p.append(before || '', el('b', { text: n.email }), after || '');
+    } else p.textContent = t('Votre compte est créé : vos œuvres vous suivent sur tous vos appareils.');
+    const x = el('button', { type: 'button', class: 'x', 'aria-label': t('Fermer'), text: '×' });
+    const ok = el('button', { type: 'button', class: 'btn btn-primary', text: t('C’est noté') });
+    const shut = () => { box.remove(); document.documentElement.style.overflow = ''; document.removeEventListener('keydown', esc); };
+    const esc = (e) => { if (e.key === 'Escape') shut(); };
+    x.onclick = shut; ok.onclick = shut;
+    box.addEventListener('click', (e) => { if (e.target === box) shut(); });
+    document.addEventListener('keydown', esc);
+    card.append(x, ico, h, p);
+    if (n.confirm) card.append(el('p', { class: 'hint', text: t('Rien reçu ? Regardez dans les courriers indésirables.') }));
+    card.append(ok);
+    box.append(card);
     document.body.appendChild(box);
+    document.documentElement.style.overflow = 'hidden';
+    setTimeout(() => ok.focus(), 30);
   }
   render();
   if (isHome()) {
