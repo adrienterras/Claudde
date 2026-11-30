@@ -85,8 +85,13 @@ async function paid(session: any) {
   const [saved] = (await rest('GET', `orders?id=eq.${id}&select=*`)) || [];
   if (saved) {
     const vis = visualsOf(saved, await thumbsOf(saved));
-    const mail = customerEmail('payee', saved, vis, { invoice: await invoiceOf(session), guides: guides.filter((g) => g.bytes).length });
-    if (mail) mail.attachments = (mail.attachments || []).concat(guideAttachments(saved, guides));
+    // (les guides joints : sous la limite des pièces jointes ; un guide trop lourd est dit au client, et
+    // signalé à l'équipe, qui l'envoie à part)
+    const attached = guideAttachments(saved, guides);
+    const missing = guides.filter((g) => g.bytes).length - attached.length;
+    if (missing > 0) await journal('erreur', `guide de découpe trop lourd pour l’e-mail de confirmation (${missing}) : à envoyer à part`, saved.ref);
+    const mail = customerEmail('payee', saved, vis, { invoice: await invoiceOf(session), guides: attached.length, guidesLater: missing });
+    if (mail) mail.attachments = (mail.attachments || []).concat(attached);
     await send(customerAddress(saved), mail);
     await send(shopAddress(), shopEmail('nouvelle', saved, vis));
   }

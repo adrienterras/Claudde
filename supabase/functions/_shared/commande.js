@@ -114,7 +114,7 @@ export function itemLabel(it) {
     return `Tableau encadré ${sizeLabel(it.size, it.W, it.H)}, cadre ${FRAMES[it.frame]}, ${it.mat ? 'avec passe-partout' : it.margin ? 'bordure blanche' : 'sans passe-partout'}`;
   }
   if (it.product === 'print') return `Affiche ${sizeLabel(it.size, it.W, it.H)}${it.margin ? ', bordure blanche' : ''}`;
-  if (it.product === 'hd') return `Fichier HD${it.size ? ` ${sizeLabel(it.size, it.W, it.H)}` : ''}`;
+  if (it.product === 'hd') return `Fichier HD${it.size ? ` ${sizeLabel(it.size, it.W, it.H)}` : ''}${it.margin ? ', bordure blanche' : ''}`;
   if (it.product === 'guide') return 'Guide DIY';
   const parts = ['guide imprimé et gabarits', it.kit.toile ? `toile ${fmt(it.W)} × ${fmt(it.H)} cm` : 'sans toile', it.kit.colle ? 'colle et vernis' : null, it.kit.pinceau ? 'pinceaux' : null].filter(Boolean);
   return `Kit DIY : ${parts.join(', ')}`;

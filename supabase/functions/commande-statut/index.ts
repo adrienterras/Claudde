@@ -29,9 +29,11 @@ Deno.serve(async (req) => {
     // renvoyer au client son guide de découpe (commandes « Originaux »), rangé avec la commande
     if (body.action === 'guide') {
       if (['attente_paiement', 'abandonnee'].includes(order.status)) return reply(409, { error: 'commande non payée' });
+      if (order.status === 'annulee') return reply(409, { error: 'commande annulée et remboursée : le guide n’est plus renvoyé' });
       const files = [];
       for (const { index } of guideItems(order)) files.push({ index, bytes: await storageGet('impressions', guidePath(order.id, index)) });
       const att = guideAttachments(order, files);
+      if (!att.length && files.some((f) => f.bytes && f.bytes.length)) return reply(413, { error: 'guide trop lourd pour un e-mail : téléchargez-le ici et envoyez-le au client par un service de transfert' });
       if (!att.length) return reply(404, { error: 'aucun guide de découpe rangé avec cette commande' });
       const mail = guideEmail(order, att.length);
       mail.attachments = att;
@@ -45,6 +47,10 @@ Deno.serve(async (req) => {
     // (une commande en préparation ou plus loin ne revient pas à « Payée » : cela rouvrirait au client
     // l'annulation et le remboursement en ligne)
     if (status === 'payee' && order.status !== 'payee') return reply(409, { error: 'une commande en préparation ne revient pas à « Payée »' });
+    // (une étape à la fois, dans l'ordre : payée → en préparation → expédiée → livrée ; jamais en arrière,
+    // ce qui rouvrirait l'annulation et le remboursement ; la page de l'équipe ne propose que la suivante)
+    const at = STEPS.indexOf(order.status), to = STEPS.indexOf(status);
+    if (to !== at && to !== at + 1) return reply(409, { error: 'une commande avance d’une étape à la fois, sans revenir en arrière' });
     const carrier = body.carrier == null ? order.carrier : String(body.carrier).slice(0, 60) || null;
     const tracking = body.tracking == null ? order.tracking : String(body.tracking).trim().slice(0, 80) || null;
     const [saved] = await rest('PATCH', `orders?id=eq.${id}`, { status, carrier, tracking, updated_at: new Date().toISOString() }, 'return=representation');

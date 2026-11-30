@@ -123,6 +123,17 @@ test.describe('Commandes : calcul côté serveur', () => {
     expect(ready.text).toContain('JPEG, PNG ou PDF');
     expect(ready.html).toContain('Télécharger mon fichier HD');
     expect(ready.html).toContain('commandes.html#AG-261130-HDHD');
+    // un guide trop lourd pour être joint : l'e-mail le dit (pas « joint ») ; annuler : depuis Mes commandes
+    const guideOrder = Object.assign({}, order, { items: [{ product: 'guide', title: 'G', label: 'Guide DIY', qty: 1, unit: 29 }], total_cents: 2900 });
+    const heavy = e.customerEmail('payee', guideOrder, null, { guides: 0, guidesLater: 1 });
+    expect(heavy.text).toContain('trop lourd pour cet e-mail');
+    expect(heavy.text).not.toContain('est joint');
+    expect(e.customerEmail('payee', guideOrder, null, { guides: 1 }).text).toContain('est joint à cet e-mail');
+    expect(e.customerEmail('payee', order, null, {}).text).toContain('depuis Mes commandes');
+    // le libellé du fichier HD dit la bordure blanche choisie
+    const c2 = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'commande.js')).href);
+    expect(c2.itemLabel({ product: 'hd', size: '50x70', W: 50, H: 70, margin: true })).toBe('Fichier HD 50 × 70 cm, bordure blanche');
+    expect(c2.itemLabel({ product: 'hd', size: '50x70', W: 50, H: 70 })).toBe('Fichier HD 50 × 70 cm');
     // (sans préparation d'avance : téléchargé dans Mes commandes, fait dans le navigateur)
     expect(e.customerEmail('payee', Object.assign({}, hdOnly, { hd_requested_at: null }), null, {}).text).toContain('Votre fichier HD est prêt : téléchargez-le depuis Mes commandes');
   });

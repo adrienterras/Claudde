@@ -145,6 +145,9 @@ function textOf({ title, paras, order, extra }) {
 export function customerEmail(status, order, visuals, opts) {
   const invoice = status === 'payee' && opts && typeof opts.invoice === 'string' && /^https:\/\/([a-z0-9-]+\.)*stripe\.com\//i.test(opts.invoice) ? opts.invoice : null;
   const guides = status === 'payee' && opts ? Math.max(0, Math.floor(Number(opts.guides) || 0)) : 0;
+  // (des guides trop lourds pour être joints : envoyés à part par l'équipe)
+  const later = status === 'payee' && opts ? Math.max(0, Math.floor(Number(opts.guidesLater) || 0)) : 0;
+  const LATER_LINE = later > 1 ? 'Vos guides de découpe sont trop lourds pour cet e-mail : nous vous les envoyons à part, très vite.' : 'Votre guide de découpe est trop lourd pour cet e-mail : nous vous l’envoyons à part, très vite.';
   const vis = visuals && visuals.map;
   const first = String(nameOf(order) || '').split(' ')[0];
   const hello = first ? `Bonjour ${first},` : 'Bonjour,';
@@ -165,7 +168,7 @@ export function customerEmail(status, order, visuals, opts) {
       cta: [ordersLink(order), order.hd_requested_at ? 'Voir ma commande' : 'Télécharger mon fichier HD'],
     } : {
       subject: `Commande ${order.ref} confirmée`, title: 'Merci pour votre commande !',
-      paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', 'Un changement d’avis ? Vous pouvez annuler la commande depuis Mon compte, tant que nous ne l’avons pas mise en préparation.'],
+      paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', 'Un changement d’avis ? Vous pouvez annuler la commande depuis Mes commandes, tant que nous ne l’avons pas mise en préparation.'],
       cta: [ordersLink(order), 'Suivre ma commande'],
     },
     en_preparation: {
@@ -205,13 +208,14 @@ export function customerEmail(status, order, visuals, opts) {
     `<tr><td style="padding:8px 0 24px;">${btn(C1.cta[0], C1.cta[1])}</td></tr>`,
     hdMore ? para(`${esc(HD_LINE.replace('Mes commandes', '§'))}`.replace('§', `<a href="${esc(ordersLink(order))}" style="color:${C.ink};font-weight:700;">Mes commandes</a>`)) : '',
     status === 'payee' && guides ? para(esc(guideLine(order, guides))) : '',
+    later ? para(esc(LATER_LINE)) : '',
     status === 'payee' ? para(invoice
       ? `Votre facture : <a href="${esc(invoice)}" style="color:${C.ink};font-weight:700;">la télécharger</a> (elle reste aussi disponible dans Mes commandes).`
       : `Votre facture est disponible dans <a href="${esc(ordersLink(order))}" style="color:${C.ink};font-weight:700;">Mes commandes</a>.`) : '',
     recapHtml(order, vis),
     status !== 'annulee' && status !== 'fichier_hd' && !hdOnly ? addressHtml(order, 'Adresse de livraison') : '',
   ].join('\n');
-  const extra = [url ? `Suivre le colis : ${url}` : null, guides ? guideLine(order, guides) : null, hdMore ? `${HD_LINE} ${ordersLink(order)}` : null, status === 'payee' ? (invoice ? `Votre facture : ${invoice}` : `Votre facture est disponible dans Mes commandes : ${ordersLink(order)}`) : null].filter(Boolean);
+  const extra = [url ? `Suivre le colis : ${url}` : null, guides ? guideLine(order, guides) : null, later ? LATER_LINE : null, hdMore ? `${HD_LINE} ${ordersLink(order)}` : null, status === 'payee' ? (invoice ? `Votre facture : ${invoice}` : `Votre facture est disponible dans Mes commandes : ${ordersLink(order)}`) : null].filter(Boolean);
   return {
     subject: C1.subject,
     html: page({ preheader: C1.paras[0], title: C1.title, body, footnote: 'Vous recevez cet e-mail au sujet de votre commande sur ateliergribouille.art.' }),

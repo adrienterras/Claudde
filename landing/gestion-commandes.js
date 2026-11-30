@@ -154,7 +154,7 @@ function openDetail(ref) {
     if (it.product === 'guide' || it.product === 'kit') {
       const g = guideOf(i);
       const line = g
-        ? `<span class="gd-hd ok">Guide de découpe envoyé au client${g.size ? ` · ${esc(Math.round(g.size / 1048576 * 10) / 10)} Mo` : ''}</span><button type="button" class="gd-open gd-dl" data-guide="${i}">Télécharger le guide</button> <button type="button" class="gd-redo" data-guide-send>Renvoyer au client</button>${it.product === 'kit' ? '<span class="gd-hd">Kit à préparer et à expédier</span>' : ''}`
+        ? `<span class="gd-hd ok">Guide de découpe envoyé au client${g.size ? ` · ${esc(Math.round(g.size / 1048576 * 10) / 10)} Mo` : ''}</span><button type="button" class="gd-open gd-dl" data-guide="${i}">Télécharger le guide</button> ${o.status === 'annulee' ? '' : '<button type="button" class="gd-redo" data-guide-send>Renvoyer au client</button>'}${it.product === 'kit' ? '<span class="gd-hd">Kit à préparer et à expédier</span>' : ''}`
         : `<span class="gd-hd">Guide de découpe absent : demandez au client de recommander depuis l’atelier, ou faites-le depuis l’atelier (Outils de l’équipe)</span>${it.product === 'kit' ? '<span class="gd-hd">Kit à préparer et à expédier</span>' : ''}`;
       return `<li><span class="od-vis" data-vis="${i}"></span><span><b>${esc(it.title || 'Œuvre')}</b><small>${esc(it.label || '')}${Number(it.qty) > 1 ? ` × ${Math.round(Number(it.qty))}` : ''}</small><span class="gd-hd-row">${line}</span></span><span class="od-price">${esc(euros(Math.round((Number(it.unit) || 0) * 100) * (Number(it.qty) || 1)))}</span></li>`;
     }

@@ -1610,6 +1610,17 @@ test.describe('Comptes utilisateurs', () => {
     expect(await page.evaluate(({ files, workId }) => files.filter((f) => !!window.__fake.db.files[f]).length + Object.keys(window.__fake.db.files).filter((p) => p.split('/')[1] === workId).length, { files: r1.files, workId })).toBe(0);
   });
 
+  test('retour de la connexion Google : l’action demandée reprend d’elle-même (ici, ajouter au panier)', async ({ acc }) => {
+    test.setTimeout(240000);
+    const { page } = acc;
+    await workInAccount(page, 'google@example.org', 'Lou');
+    // (comme avant de partir chez Google : l'œuvre en brouillon, l'action demandée gardée pour le retour)
+    await page.evaluate(() => sessionStorage.setItem('atelier-gribouille:after-auth', 'ajouter l’œuvre au panier'));
+    await page.reload();
+    await expect(page.locator('#cart-add')).toBeVisible({ timeout: 120000 });
+    await expect(page.locator('#cart-add #cart-add-title')).toHaveText('Ajouter au panier');
+  });
+
   test('recommander depuis Mes commandes : l’œuvre commandée se rouvre, l’article déjà choisi ; seuls taille, encadrement, bordure et passe-partout se changent ; rien ne repart de l’appareil', async ({ acc }) => {
     test.setTimeout(240000);
     const { page } = acc;
@@ -1660,6 +1671,22 @@ test.describe('Comptes utilisateurs', () => {
     await page.locator('#add-cart').click();
     await expect(box).not.toHaveClass(/reorder/);
     await expect(box.locator('#cart-add-title')).toHaveText('Ajouter au panier');
+    // le fichier HD en 21 × 30 : pas de bordure blanche, le choix n'est pas montré
+    await box.locator('input[name="cart-prod"][value="hd"]').check({ force: true });
+    await box.locator('.cart-hd [data-size="21x30"]').click();
+    await expect(box.locator('.cart-hd-margin')).toBeHidden();
+    await box.locator('.cart-hd [data-size="30x40"]').click();
+    await expect(box.locator('.cart-hd-margin')).toBeVisible();
+    // un panier sans rien à livrer : la note le dit (pas de « livraison comprise »)
+    await page.evaluate(() => localStorage.setItem('atelier-gribouille:panier', '[]'));
+    await box.locator('#cart-add-ok').click();
+    await expect(page.locator('#cart .cart-note')).toContainText('rien à livrer', { timeout: 60000 });
+    await expect(page.locator('#cart .cart-note')).not.toContainText('livraison à domicile');
+    // recommander une affiche commandée avec bordure blanche, sur un appareil réglé « sans » : la bordure revient
+    await page.evaluate(() => localStorage.setItem('atelier.marge', '0'));
+    await page.goto(`index.html?recommander=${ordered.id}&taille=50x70&finition=papier&pp=0&bord=1`);
+    await expect(box).toBeVisible({ timeout: 120000 });
+    await expect(box.locator('.cart-margin-field [data-margin="1"]')).toHaveClass(/on/);
   });
 
   test('partager une œuvre : un lien ; la personne qui l’ouvre crée son compte et reçoit sa propre copie, à modifier ; l’original ne change pas ; le lien se désactive', async ({ acc }) => {

@@ -7175,11 +7175,25 @@ Réponds uniquement avec ce JSON :
     saveDraft();
     renderSaved();
     if (after) {
-      selectTab('export-section');
-      const sec = $('export-section');
-      if (sec && sec._expand) sec._expand();
-      notice('');
-      saveStatus(after === '1' ? tr('Votre œuvre est de retour.') : tr`Votre œuvre est de retour : touchez le bouton pour ${after}.`);
+      // l'action demandée avant la connexion Google, refaite d'elle-même une fois connecté (enregistrer,
+      // ajouter au panier, commander) ; les autres (l'export, réservé à l'équipe) : rappelées à l'export
+      const act = { [tr('enregistrer votre œuvre')]: () => freezeWork(), [tr('ajouter l’œuvre au panier')]: () => orderNow(), [tr('commander')]: () => openCart() }[after];
+      if (act || document.body.classList.contains('no-export')) {
+        selectTab('compose-section');
+        notice(tr('Connexion terminée : votre œuvre est de retour.'));
+        if (act) {
+          (async () => {
+            for (let i = 0; i < 50 && !signedIn(); i++) await wait(200);
+            if (signedIn()) { try { await act(); } catch (e) { console.error(e); } }
+          })();
+        }
+      } else {
+        selectTab('export-section');
+        const sec = $('export-section');
+        if (sec && sec._expand) sec._expand();
+        notice('');
+        saveStatus(after === '1' ? tr('Votre œuvre est de retour.') : tr`Votre œuvre est de retour : touchez le bouton pour ${after}.`);
+      }
     } else selectTab('compose-section');
   }
 
@@ -8199,11 +8213,14 @@ Réponds uniquement avec ce JSON :
     const box = $('exports-box'), list = $('exports-list');
     const A = window.Account;
     if (!box || !(A && A.enabled && A.user())) { if (box) box.hidden = true; return; }
-    box.hidden = false;
+    // (l'export réservé à l'équipe : pour un client, la liste ne se montre que s'il a d'anciens exports)
+    const clientOnly = document.body.classList.contains('no-export');
+    box.hidden = clientOnly;
     let rows = [];
     // (la première lecture : « Chargement… » ; ensuite, la liste reste affichée pendant la relecture)
     if (!list.childElementCount) list.innerHTML = `<p class="hint loading-line">${esc(tr('Chargement de vos exports…'))}</p>`;
     try { rows = await A.exports.list(); } catch (e) { console.error(e); list.innerHTML = ''; exportsStatus(`Exports indisponibles : ${e.message}`); return; }
+    if (clientOnly) { box.hidden = !rows.length; if (!rows.length) return; }
     $('exports-count').textContent = rows.length ? `(${rows.length})` : '';
     list.innerHTML = '';
     if (!rows.length) { list.innerHTML = tr('<p class="hint">Aucun export pour l’instant : téléchargez une œuvre, elle apparaîtra ici.</p>'); return; }
@@ -9173,6 +9190,9 @@ Réponds uniquement avec ce JSON :
     const border = (paper || (framed && !choice.mat)) && choice.size !== NO_MARGIN_SIZE;
     box.querySelectorAll('.cart-frame').forEach((el) => { el.hidden = el.classList.contains('cart-margin-field') ? !border : !framed; });
     box.querySelectorAll('[data-margin]').forEach((b) => b.classList.toggle('on', (b.dataset.margin === '1') === !!choice.margin));
+    // (le fichier HD en 21 × 30 : pas de bordure blanche, le choix n'est pas montré)
+    const hdMargin = box.querySelector('.cart-hd-margin');
+    if (hdMargin) hdMargin.hidden = choice.size === NO_MARGIN_SIZE;
     box.querySelectorAll('[data-frame-kind]').forEach((b) => {
       const on = b.dataset.frameKind === choice.frame;
       b.classList.toggle('on', on);
@@ -9291,7 +9311,8 @@ Réponds uniquement avec ce JSON :
       if (PRINT_FRAMES.some((f) => f.key === again.size)) choice.size = again.size;
       if (CART_FRAMES.includes(again.frame) || again.frame === 'bois-fonce') choice.frame = again.frame;
       choice.mat = choice.finish === 'cadre' && !!again.mat;
-      choice.margin = !!again.margin && !(choice.finish === 'cadre' && choice.mat) && choice.size !== NO_MARGIN_SIZE;
+      // (la bordure blanche commandée : la préférence de l'appareil, que la fenêtre relit)
+      setPrintMargin(!!again.margin && !(choice.finish === 'cadre' && choice.mat) && choice.size !== NO_MARGIN_SIZE);
     }
     renderCartAdd();
     openModal($('cart-add'));
@@ -9363,7 +9384,12 @@ Réponds uniquement avec ce JSON :
           pendingRefs.add(ref); // (gardé du ménage des images jusqu'à ce que l'article soit au panier)
           await filesPut(ref, { data: await g.blob.arrayBuffer(), type: 'application/pdf' });
           it.guideRef = ref;
-        } catch (e) { console.error('guide', e); } finally { busyOff(); }
+        } catch (e) {
+          // (sans guide, l'article ne vaut rien : il n'entre pas au panier, et on le dit)
+          console.error('guide', e);
+          dbDel(rec.id).catch(() => {});
+          throw new Error(tr('le guide de découpe n’a pas pu être préparé sur cet appareil. Réessayez, de préférence depuis un ordinateur'));
+        } finally { busyOff(); }
       }
       if (it.product === 'print' && it.finish === 'cadre') { it.frame = choice.frame; it.mat = !!choice.mat; } else { delete it.frame; delete it.mat; }
       if (it.product === 'hd') it.finish = 'papier'; // (le fichier : une affiche à la taille choisie)
@@ -9456,9 +9482,16 @@ Réponds uniquement avec ce JSON :
     box.querySelector('.cart-total b').textContent = euros(total);
     box.querySelector('.cart-note').hidden = !items.length;
     const express = online && items.some((it) => it.product === 'print') ? shippingOf(items, 'express') : null;
-    box.querySelector('.cart-note').textContent = online
-      ? tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement). Paiement sécurisé par Stripe.') + (express ? ` ${tr`Livraison express en 24 h (Chronopost) possible à la page de paiement : ${euros(express)} au lieu de ${euros(home)}.`}` : '')
-      : tr('Prix TTC, hors frais de livraison (France métropolitaine uniquement).');
+    // (un panier sans rien à livrer : fichier HD, guide)
+    const toShip = items.some((it) => it.product === 'print' || it.product === 'kit');
+    const hasHd = items.some((it) => it.product === 'hd'), hasGuide = items.some((it) => it.product === 'guide');
+    const digital = hasHd && hasGuide ? tr('Prix TTC, rien à livrer : le fichier HD se télécharge dans Mes commandes, le guide arrive par e-mail.')
+      : hasGuide ? tr('Prix TTC, rien à livrer : le guide arrive par e-mail.') : tr('Prix TTC, rien à livrer : le fichier HD se télécharge dans Mes commandes.');
+    box.querySelector('.cart-note').textContent = !toShip
+      ? digital + (online ? ` ${tr('Paiement sécurisé par Stripe.')}` : '')
+      : online
+        ? tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement). Paiement sécurisé par Stripe.') + (express ? ` ${tr`Livraison express en 24 h (Chronopost) possible à la page de paiement : ${euros(express)} au lieu de ${euros(home)}.`}` : '')
+        : tr('Prix TTC, hors frais de livraison (France métropolitaine uniquement).');
     $('cart-consent-field').hidden = !items.length;
     $('cart-order').hidden = !items.length;
   }
