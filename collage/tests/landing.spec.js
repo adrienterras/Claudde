@@ -401,3 +401,25 @@ test('Tarifs : livraison en supplément ; sous la grille, un visuel par taille, 
     await ctx.close();
   }
 });
+
+// Pages de l'équipe, sur téléphone : la porte (code de la double authentification) tient dans son encadré
+test('équipe, téléphone : le code de la double authentification et « Valider » restent dans l’encadré', async ({ browser }) => {
+  for (const f of ['gestion-commandes.html', 'tableau-de-bord.html']) {
+    const ctx = await browser.newContext(PHONE);
+    const page = await ctx.newPage();
+    await page.route('http://accueil.test/**', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.startsWith('/atelier/')) return route.fulfill({ status: 404, body: '' });
+      if (url.pathname === '/commande-partage.js') return route.fulfill({ path: path.join(LANDING, '..', 'supabase', 'functions', '_shared', 'commande.js') });
+      return route.fulfill({ path: path.join(LANDING, url.pathname.slice(1)) });
+    });
+    await page.goto(`http://accueil.test/${f}`);
+    await page.evaluate(() => { document.getElementById('tb-gate').hidden = false; document.getElementById('tb-gate-text').textContent = 'Pour voir la gestion des commandes, saisissez le code de votre application d’authentification.'; document.getElementById('tb-mfa').hidden = false; });
+    const box = await page.locator('#tb-gate').boundingBox();
+    for (const sel of ['#tb-gate-text', '#tb-code', '#tb-code-ok']) {
+      const r = await page.locator(sel).boundingBox();
+      expect(r.x + r.width, `${f} ${sel}`).toBeLessThanOrEqual(box.x + box.width - 10);
+    }
+    await ctx.close();
+  }
+});
