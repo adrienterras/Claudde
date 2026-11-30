@@ -132,6 +132,9 @@ test.describe('Commandes : calcul côté serveur', () => {
     const mail = r.recapEmail(x);
     expect(mail.subject).toBe('Récapitulatif du 29 novembre');
     expect(mail.from).toBe('Atelier Gribouille <activite@ateliergribouille.art>');
+    // les destinataires : l'équipe, ou la liste RECAP_TO (adresses séparées par des virgules)
+    expect(r.recapRecipients('')).toEqual(['adrien@ateliergribouille.art', 'stan@ateliergribouille.art', 'anastasia@ateliergribouille.art']);
+    expect(r.recapRecipients(' a@b.fr, pas-une-adresse ,c@d.fr')).toEqual(['a@b.fr', 'c@d.fr']);
     for (const part of [mail.html, mail.text]) {
       expect(part).toContain('ca•••@exemple.fr');
       expect(part).not.toContain('camille.martin');

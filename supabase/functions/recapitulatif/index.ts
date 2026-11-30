@@ -1,10 +1,10 @@
-// Fonction « recapitulatif » : l'e-mail du matin à la boutique (voir _shared/recap.js). Appelée par la
-// tâche planifiée de la base (pg_cron, voir schema.sql) ; sans compte ni jeton : elle n'envoie qu'à
-// l'adresse de la boutique, une fois par jour au plus, entre 7 h et 8 h à Paris. Rien n'est renvoyé à
+// Fonction « recapitulatif » : l'e-mail du matin à l'équipe (voir _shared/recap.js). Appelée par la
+// tâche planifiée de la base (pg_cron, voir schema.sql) ; sans compte ni jeton : elle n'envoie qu'aux
+// adresses de l'équipe, une fois par jour au plus, entre 7 h et 8 h à Paris. Rien n'est renvoyé à
 // l'appelant que « envoyé » ou « rien à faire ».
 import { rest } from '../_shared/supabase.js';
-import { send, shopAddress } from '../_shared/emails.js';
-import { recapDue, recapOf, recapEmail } from '../_shared/recap.js';
+import { send } from '../_shared/emails.js';
+import { recapDue, recapOf, recapEmail, recapRecipients } from '../_shared/recap.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
 import { lastCleanup } from '../_shared/nettoyage.js';
 import { deploysOf, GITHUB_REPO, GITHUB_BRANCH } from '../_shared/tableau.js';
@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     ]);
     const mail = recapEmail(recapOf(d || {}, new Date(), { deploys: (runs as any).list || [], deployError: (runs as any).error || null, nettoyage }));
     if (env('RECAP_FROM')) mail.from = env('RECAP_FROM');
-    const ok = await send(env('RECAP_TO') || shopAddress(), mail);
+    const ok = await send(recapRecipients(env('RECAP_TO')), mail);
     return Response.json({ ok: true, sent: ok });
   } catch (e) {
     console.error(e);

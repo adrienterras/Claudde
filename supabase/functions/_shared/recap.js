@@ -20,6 +20,12 @@ export function parisNow(now = new Date()) {
 export const parisDay = (iso) => parisNow(new Date(iso)).day;
 export const RECAP_HOUR = 7;
 export const RECAP_FROM = 'Atelier Gribouille <activite@ateliergribouille.art>';
+// les destinataires : l'équipe (RECAP_TO, adresses séparées par des virgules, pour en changer)
+export const RECAP_TO = ['adrien@ateliergribouille.art', 'stan@ateliergribouille.art', 'anastasia@ateliergribouille.art'];
+export const recapRecipients = (value) => {
+  const list = String(value || '').split(',').map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  return list.length ? list : RECAP_TO;
+};
 // à envoyer maintenant ? (entre 7 h et 8 h à Paris, et pas déjà parti aujourd'hui) ; last : le dernier envoi { at }
 export function recapDue(last, now = new Date()) {
   const p = parisNow(now);

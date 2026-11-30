@@ -271,12 +271,12 @@ export function visualsOf(order, thumbs) {
 // l'envoi (Resend) ; renvoie true si parti, false sinon (clé absente, refus) — jamais d'exception
 export async function send(to, mail, env = (k) => (globalThis.Deno ? Deno.env.get(k) : undefined)) {
   const key = env('RESEND_API_KEY');
-  if (!key || !to || !mail) return false;
+  if (!key || !to || (Array.isArray(to) && !to.length) || !mail) return false;
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ from: mail.from || env('ORDER_FROM') || 'Atelier Gribouille <commandes@ateliergribouille.art>', to: [to], reply_to: 'contact@ateliergribouille.art', subject: mail.subject, html: mail.html, text: mail.text }, mail.attachments && mail.attachments.length ? { attachments: mail.attachments } : {})),
+      body: JSON.stringify(Object.assign({ from: mail.from || env('ORDER_FROM') || 'Atelier Gribouille <commandes@ateliergribouille.art>', to: Array.isArray(to) ? to : [to], reply_to: 'contact@ateliergribouille.art', subject: mail.subject, html: mail.html, text: mail.text }, mail.attachments && mail.attachments.length ? { attachments: mail.attachments } : {})),
     });
     if (!r.ok) {
       const text = await r.text();

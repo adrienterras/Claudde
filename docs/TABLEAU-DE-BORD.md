@@ -58,8 +58,8 @@ where email in ('anastasia@ateliergribouille.art', 'stan@ateliergribouille.art')
 
 ## Le récapitulatif du matin
 
-Chaque jour à 7 h 10 (heure de Paris), un e-mail de `activite@ateliergribouille.art` (ou `RECAP_FROM`) à la boutique (`ORDER_NOTIFY`, ou `RECAP_TO` s'il est
-dans les secrets des fonctions) reprend l'essentiel du tableau de bord de la veille : à surveiller,
+Chaque jour à 7 h 10 (heure de Paris), un e-mail de `activite@ateliergribouille.art` (ou `RECAP_FROM`) à l'équipe : adrien@, stan@ et
+anastasia@ateliergribouille.art (ou la liste `RECAP_TO`, adresses séparées par des virgules, dans les secrets des fonctions) reprend l'essentiel du tableau de bord de la veille : à surveiller,
 la journée en une ligne (œuvres créées, comptes créés, ajouts au panier, commandes payées), ventes,
 commandes à préparer, actions de l'équipe, œuvres créées avec et sans compte, comptes créés (adresses
 masquées, « ca•••@gmail.com » : en entier seulement dans le tableau de bord), santé du site, parcours
