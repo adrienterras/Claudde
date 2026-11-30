@@ -395,7 +395,7 @@ window.addEventListener('message', async (e) => {
     const dpi = Number(m.dpi) || 0;
     hdEnd(dpi && dpi < 290
       ? tf('Votre fichier HD est téléchargé, à {0} dpi : cet appareil manque de mémoire pour 300 dpi. Pour la pleine définition, téléchargez-le depuis un ordinateur.', dpi)
-      : tf('Votre fichier HD est téléchargé ({0}). Vous pouvez le télécharger à nouveau ici, dans le format de votre choix.', String(job.format).toUpperCase()));
+      : tf('Votre fichier HD est téléchargé ({0}). Vous pouvez le télécharger à nouveau ici, dans le format de votre choix.', (HD_FORMATS.find(([f]) => f === job.format) || [0, job.format])[1]));
     renderList();
   } else if (m.kind === 'error') hdEnd(String(m.text || t('Le fichier HD n’a pas pu être fait.')), true);
 });

@@ -820,7 +820,7 @@ test.describe('Comptes utilisateurs', () => {
     const jpg = require('fs').readFileSync(await f1.path());
     expect(jpg[0]).toBe(0xff); expect(jpg[1]).toBe(0xd8);
     await expect(page.locator('iframe.od-backstage')).toHaveCount(0);
-    await expect(d.locator('.od-hd-msg')).toContainText('Votre fichier HD est téléchargé (JPG)');
+    await expect(d.locator('.od-hd-msg')).toContainText('Votre fichier HD est téléchargé (JPEG)');
     // noté par le serveur : la commande (fichiers HD seulement) est livrée, l'annulation disparaît
     const after = await page.evaluate((id) => window.__fake.db.rows.find((r) => r.__table === 'orders' && r.id === id), order.id);
     expect(after.status).toBe('livree');
