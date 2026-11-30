@@ -83,6 +83,15 @@ let actions = null; // { set(id, patch), cancel(id) } : branchés au compte (voi
 // confirmation, le fichier HD se télécharge dans Mes commandes)
 const digitalOnly = (o) => (o.items || []).length > 0 && (o.items || []).every((it) => it.product === 'hd' || it.product === 'guide');
 // « À préparer » : les commandes payées qui ont quelque chose à imprimer ou à expédier
+// la livraison d'une commande sans colis, selon ce qu'elle contient (guide, fichier HD ou les deux)
+function digitalNote(o) {
+  const hd = (o.items || []).some((it) => it.product === 'hd');
+  const guide = (o.items || []).some((it) => it.product === 'guide');
+  const first = o.status === 'payee' ? ' au premier téléchargement' : '';
+  if (!hd) return 'Rien à expédier : le guide part avec l’e-mail de confirmation. La commande passe « Livrée » d’elle-même.';
+  if (!guide) return `Rien à expédier : le client télécharge le fichier HD dans Mes commandes. La commande passe « Livrée » d’elle-même${first}.`;
+  return `Rien à expédier : le guide part avec l’e-mail de confirmation, le fichier HD se télécharge dans Mes commandes. La commande passe « Livrée » d’elle-même${first}.`;
+}
 const inFilter = (o, k) => k === 'all' || (o.status === k && !(k === 'payee' && digitalOnly(o)));
 function matches(o) {
   if (!inFilter(o, filter)) return false;
@@ -206,7 +215,7 @@ function openDetail(ref) {
         ? 'Accepté : le client accepte que l’œuvre soit montrée sur nos réseaux et dans notre communication, publicité comprise, sans son nom ni prénom ou visage d’enfant.'
         : 'Refusé : l’œuvre ne doit pas être montrée (réseaux, communication, publicité).'}</p>
     </section>
-    ${digital ? `<section class="od-sec"><h3>Livraison</h3><p>Rien à expédier : le guide part avec l’e-mail de confirmation, le fichier HD se télécharge dans Mes commandes. La commande passe « Livrée » d’elle-même${o.status === 'payee' ? ' au premier téléchargement' : ''}.</p></section>` : `<section class="od-sec"><h3>Livraison</h3>
+    ${digital ? `<section class="od-sec"><h3>Livraison</h3><p>${esc(digitalNote(o))}</p></section>` : `<section class="od-sec"><h3>Livraison</h3>
       <span class="gd-mode${isExpress(o) ? ' express' : ''}">${esc(deliveryName(o))}</span>
       <p>${addressLines(o).map(esc).join('<br>')}</p>
       <button type="button" class="gd-copy" data-copy>Copier l’adresse</button>
@@ -222,7 +231,7 @@ function openDetail(ref) {
     </form>` : ''}
     ${historyHtml(o)}
     ${canCancel ? `<div class="od-actions"><button type="button" class="od-cancel" data-cancel>Annuler et rembourser ${esc(euros(o.total_cents))}</button><p class="od-note">Le client est remboursé en entier par Stripe et reçoit un e-mail.</p></div>` : ''}`;
-  (o.items || []).forEach((it, i) => { const src = thumbs.get(String(it.compId)); const slot = body.querySelector(`[data-vis="${i}"]`); if (src && slot) slot.appendChild(visual(it, src, 110)); });
+  (o.items || []).forEach((it, i) => { const src = thumbs.get(String(it.compId)); const slot = body.querySelector(`[data-vis="${i}"]`); if (src && slot) slot.appendChild(visual(it, src, window.matchMedia('(max-width: 480px)').matches ? 84 : 110)); });
   // télécharger un fichier HD (lien signé, valable 10 minutes)
   body.querySelectorAll('[data-hd]').forEach((b) => b.addEventListener('click', async () => {
     if (!actions || !actions.hdUrl) return;

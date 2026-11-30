@@ -931,9 +931,16 @@ test.describe('Comptes utilisateurs', () => {
     await page.goto('gestion-commandes.html');
     await expect(page.locator('#gc-filters [data-f="payee"]')).toContainText('À préparer 0', { timeout: 30000 });
     await page.locator('#gc-filters [data-f="all"]').click();
+    // (sur téléphone : la vignette tient dans sa colonne, sans toucher le texte)
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('#gc-list .o-item').first().click();
     const gd = page.locator('#gc-detail');
-    await expect(gd).toContainText('Rien à expédier');
+    await expect(gd).toContainText('Rien à expédier : le client télécharge le fichier HD dans Mes commandes.');
+    await expect(gd).not.toContainText('guide');
+    const [vis, txt, row] = await Promise.all([gd.locator('.od-vis').first(), gd.locator('.od-items li').first().locator('> span').nth(1), gd.locator('.od-items li').first()].map((l) => l.boundingBox()));
+    expect(vis.x).toBeGreaterThanOrEqual(row.x - 0.5);
+    expect(vis.x + vis.width).toBeLessThanOrEqual(txt.x - 8);
+    expect(await gd.locator('.od-vis').first().evaluate((v) => v.scrollWidth <= v.clientWidth + 1)).toBe(true);
     await expect(gd.locator('#gd-next')).toHaveCount(0);
     await expect(gd.locator('[data-copy]')).toHaveCount(0);
     await expect(gd).toContainText('Téléchargé par le client le');
@@ -992,7 +999,7 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#gc-list .o-card')).toHaveCount(1, { timeout: 30000 });
     await page.locator('#gc-list .o-item').click();
     const d = page.locator('#gc-detail');
-    await expect(d).toContainText('Rien à expédier');
+    await expect(d).toContainText('Rien à expédier : le guide part avec l’e-mail de confirmation. La commande passe « Livrée » d’elle-même.');
     await expect(d.locator('#gd-next')).toHaveCount(0);
     await expect(d.locator('.gd-hd.ok')).toContainText('Guide de découpe envoyé au client');
     await expect(d.locator('[data-guide="0"]')).toBeVisible();
