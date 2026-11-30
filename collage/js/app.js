@@ -5578,7 +5578,8 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
       // le papier de fond de la toile est opaque : en JPEG, plus léger ; le reste garde sa transparence
       const opaque = !!L.paper;
       const data = opaque ? c.toDataURL('image/jpeg', 0.9) : c.toDataURL('image/png');
-      doc.addImage(data, opaque ? 'JPEG' : 'PNG', x0 + ox, y0 + oy, x1 - x0, y1 - y0, undefined, 'FAST');
+      // (les découpes, en PNG : compression la plus forte, sans perte, les mêmes pixels ; environ 20 % de moins)
+      doc.addImage(data, opaque ? 'JPEG' : 'PNG', x0 + ox, y0 + oy, x1 - x0, y1 - y0, undefined, opaque ? 'FAST' : 'SLOW');
     }
     // vecteurs : cadres de la galerie (dans la couleur de leur trait), plomb du vitrail, traits de la constellation
     if (comp.frames) {
