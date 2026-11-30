@@ -543,6 +543,13 @@ test.describe('Comptes utilisateurs', () => {
     expect(await page.evaluate(async () => { try { await window.Account.adminList(0); return 'lu'; } catch (e) { return e.message; } })).toContain('double authentification');
     // un code faux : refusé, la liste reste fermée ; le bon code l'ouvre
     await page.locator('#admin-mfa-start').click();
+    await expect(page.locator('#admin-mfa-qr')).toBeVisible();
+    // de retour de l'application d'authentification (la vue redessinée) : le même code, pas un nouveau
+    const factorIds = () => page.evaluate(() => (window.__fake.db.users['admin@example.org'].factors || []).map((f) => f.id));
+    const pending = await factorIds();
+    await page.locator('#admin-mfa-start').evaluate((b) => { b.hidden = false; });
+    await page.locator('#admin-mfa-start').click();
+    expect(await factorIds()).toEqual(pending);
     await page.fill('#admin-mfa-code', '000000');
     await page.locator('#admin-mfa-form button').click();
     await expect(page.locator('#admin-status')).toContainText('Code incorrect');
@@ -1760,6 +1767,16 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#tb-qr')).toBeVisible();
     await expect(page.locator('#tb-qr-secret')).toHaveText('JBSWY3DPEHPK3PXP');
     expect(await page.locator('#tb-qr-img').getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    // parti dans l'application d'authentification, de retour (page rechargée) : le même code à
+    // scanner, déjà affiché ; pas un nouveau, que l'application ne connaîtrait pas
+    const factors = () => page.evaluate(() => (window.__fake.db.users['stan@example.org'].factors || []).map((f) => f.id));
+    const before = await factors();
+    expect(before).toHaveLength(1);
+    await page.reload();
+    await expect(page.locator('#tb-qr')).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('#tb-qr-secret')).toHaveText('JBSWY3DPEHPK3PXP');
+    await expect(page.locator('#tb-enroll')).toBeHidden();
+    expect(await factors()).toEqual(before);
     await page.fill('#tb-code', '123456');
     await page.locator('#tb-code-ok').click();
     const body = page.locator('#tb-body');

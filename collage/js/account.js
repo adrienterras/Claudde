@@ -301,16 +301,37 @@
     err(e2);
     return ((f && f.totp) || []).some((x) => x.status === 'verified') ? 'verify' : 'enroll';
   }
-  // une nouvelle application d'authentification : le code à scanner (image SVG) et la clé à saisir à la main
+  // L'activation en cours (code à scanner, clé) est gardée le temps de l'onglet, 20 minutes au plus :
+  // on quitte la page pour l'application d'authentification, on revient (page rechargée, session
+  // rafraîchie…) et le même code est réaffiché, celui que l'application connaît. Sinon un nouveau code
+  // remplacerait l'ancien et le code à 6 chiffres saisi ne correspondrait plus.
+  const MFA_KEY = 'atelier.mfa-pending', MFA_TTL = 20 * 60e3;
+  const mfaForget = () => { try { sessionStorage.removeItem(MFA_KEY); } catch (e) {} };
+  async function mfaPending() {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem(MFA_KEY) || 'null'); } catch (e) {}
+    if (!p || !user || p.user !== user.id || !(Date.now() - p.at < MFA_TTL) || !p.factorId) { if (p) mfaForget(); return null; }
+    const { data: f } = await client.auth.mfa.listFactors();
+    const x = ((f && f.all) || []).find((y) => y.id === p.factorId);
+    if (!x || x.status === 'verified') { mfaForget(); return null; }
+    return { factorId: p.factorId, qr: p.qr || '', secret: p.secret || '' };
+  }
+  // une nouvelle application d'authentification : le code à scanner (image SVG) et la clé à saisir à la
+  // main (ou celui de l'activation en cours, s'il y en a une)
   async function mfaEnroll() {
+    const pending = await mfaPending();
+    if (pending) return pending;
     const { data: f } = await client.auth.mfa.listFactors();
     for (const x of (f && f.all) || []) if (x.status !== 'verified') await client.auth.mfa.unenroll({ factorId: x.id });
     const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Atelier Gribouille' });
     err(error);
     const qr = data && data.totp && typeof data.totp.qr_code === 'string' && data.totp.qr_code.startsWith('data:image/svg+xml') ? data.totp.qr_code : '';
-    return { factorId: data.id, qr, secret: (data.totp && data.totp.secret) || '' };
+    const r = { factorId: data.id, qr, secret: (data.totp && data.totp.secret) || '' };
+    try { sessionStorage.setItem(MFA_KEY, JSON.stringify(Object.assign({ user: user && user.id, at: Date.now() }, r))); } catch (e) {}
+    return r;
   }
-  // le code à 6 chiffres : active l'application (factorId de mfaEnroll) ou valide cette connexion
+  // le code à 6 chiffres : active l'application (factorId de mfaEnroll, ou l'activation en cours) ou
+  // valide cette connexion
   async function mfaVerify(code, factorId) {
     code = String(code || '').replace(/\s+/g, '');
     if (!/^\d{6}$/.test(code)) throw new Error(tr('Saisissez les 6 chiffres affichés par votre application.'));
@@ -318,11 +339,13 @@
       const { data: f, error } = await client.auth.mfa.listFactors();
       err(error);
       const v = ((f && f.totp) || []).find((x) => x.status === 'verified');
-      if (!v) throw new Error(tr('Aucune application d’authentification n’est activée sur ce compte.'));
-      factorId = v.id;
+      const pending = v ? null : await mfaPending();
+      if (!v && !pending) throw new Error(tr('Aucune application d’authentification n’est activée sur ce compte.'));
+      factorId = v ? v.id : pending.factorId;
     }
     const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
     err(error);
+    mfaForget();
   }
   // les œuvres des autres comptes (sans le panier ni l'ancien brouillon unique), des plus récentes
   // aux plus anciennes, par pages, avec l'e-mail de leur propriétaire
@@ -923,7 +946,7 @@
     checkPassword, PASSWORD_MIN,
     share: { create: shareCreate, get: shareGet, revoke: shareRevoke, see: shareSee, receive: shareReceive },
     cloud: { list: cloudList, put: cloudPut, get: cloudGet, del: cloudDel, rename: cloudRename, workPut, workInfo, cart: cloudCart, cartSet: cloudCartSet, prune: cloudPrune },
-    isAdmin, canDashboard, adminList, adminPage: ADMIN_PAGE, mfaState, mfaEnroll, mfaVerify, dashboard,
+    isAdmin, canDashboard, adminList, adminPage: ADMIN_PAGE, mfaState, mfaEnroll, mfaPending, mfaVerify, dashboard,
     limits: { max: WORK_MAX, keepDays: WORK_KEEP_DAYS },
     exports: { list: exportsList, put: exportPut, url: exportUrl, blob: exportBlob, del: exportDel },
     orders: { checkout: ordersCheckout, list: ordersList, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },

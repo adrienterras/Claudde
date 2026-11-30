@@ -54,9 +54,26 @@ export function staffPage({ body, what, load }) {
     if (!(A.canDashboard ? A.canDashboard() : A.isAdmin())) { gate('notadmin'); return; }
     let st = 'ok';
     try { st = await A.mfaState(); } catch (e) { console.error(e); }
-    if (st === 'enroll' || st === 'verify') { gate(st); return; }
+    if (st === 'enroll' || st === 'verify') {
+      gate(st);
+      // de retour de l'application d'authentification (page rechargée, session rafraîchie) : le même
+      // code à scanner, pas un nouveau, que l'application ne connaîtrait pas
+      if (st === 'enroll' && A.mfaPending) {
+        try { const p = await A.mfaPending(); if (p && !$('tb-enroll').hidden) showEnroll(p); } catch (e) { console.error(e); }
+      }
+      return;
+    }
     gate(null);
     await reload();
+  }
+  // le code à scanner et le formulaire du premier code
+  function showEnroll(f) {
+    factorId = f.factorId;
+    if (f.qr) { $('tb-qr-img').src = f.qr; $('tb-qr-img').hidden = false; } else $('tb-qr-img').hidden = true;
+    $('tb-qr-secret').textContent = f.secret || '';
+    $('tb-qr').hidden = false;
+    $('tb-mfa').hidden = false;
+    $('tb-enroll').hidden = true;
   }
   $('tb-signin-btn').addEventListener('click', () => { if (window.SiteAccount) window.SiteAccount.open(); });
   // la double authentification activée ici : le code à scanner, puis le premier code saisi la valide
@@ -65,13 +82,7 @@ export function staffPage({ body, what, load }) {
     b.disabled = true;
     status('');
     try {
-      const f = await A.mfaEnroll();
-      factorId = f.factorId;
-      if (f.qr) $('tb-qr-img').src = f.qr; else $('tb-qr-img').hidden = true;
-      $('tb-qr-secret').textContent = f.secret || '';
-      $('tb-qr').hidden = false;
-      $('tb-mfa').hidden = false;
-      b.hidden = true;
+      showEnroll(await A.mfaEnroll());
       setTimeout(() => $('tb-code').focus(), 50);
     } catch (e) {
       status((e && e.message) || 'La double authentification n’a pas pu être préparée.');

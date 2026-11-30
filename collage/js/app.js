@@ -8113,19 +8113,23 @@ Réponds uniquement avec ce JSON :
     if (st === 'enroll') {
       $('admin-mfa-text').textContent = tr('Pour l’administration du site (commandes, œuvres des comptes), la double authentification est obligatoire : installez une application d’authentification (Google Authenticator, Microsoft Authenticator, 1Password…), puis activez-la ici.');
       start.hidden = false; form.hidden = true;
+      const show = (r) => {
+        factorId = r.factorId;
+        qr.querySelector('img').src = r.qr;
+        qr.querySelector('img').hidden = !r.qr;
+        qr.querySelector('code').textContent = r.secret;
+        qr.hidden = false; start.hidden = true; form.hidden = false;
+        $('admin-mfa-text').textContent = tr('Scannez ce code avec l’application, puis saisissez le code à 6 chiffres qu’elle affiche.');
+      };
       start.onclick = async () => {
         start.disabled = true;
         try {
-          const r = await A.mfaEnroll();
-          factorId = r.factorId;
-          qr.querySelector('img').src = r.qr;
-          qr.querySelector('img').hidden = !r.qr;
-          qr.querySelector('code').textContent = r.secret;
-          qr.hidden = false; start.hidden = true; form.hidden = false;
-          $('admin-mfa-text').textContent = tr('Scannez ce code avec l’application, puis saisissez le code à 6 chiffres qu’elle affiche.');
+          show(await A.mfaEnroll());
           code.focus();
         } catch (e) { adminStatus(tr`Activation impossible : ${e.message}`); } finally { start.disabled = false; }
       };
+      // de retour de l'application d'authentification : le même code à scanner, pas un nouveau
+      if (A.mfaPending) A.mfaPending().then((r) => { if (r && !mfa.hidden && !start.hidden) show(r); }, () => {});
     } else {
       $('admin-mfa-text').textContent = tr('Double authentification : saisissez le code à 6 chiffres affiché par votre application d’authentification.');
       start.hidden = true; form.hidden = false;
