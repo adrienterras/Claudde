@@ -447,6 +447,13 @@ test.describe('Tableau de bord : les sources extérieures, côté serveur', () =
       { n: 712, title: 'Raté', full: 'Raté', detail: '', status: 'failure', at: null, sha: null, base: null },
     ]);
     expect(t.deploysOf(null)).toEqual([]);
+    // les mises en ligne montrées : toutes celles du jour (heure de Paris), au moins les 5 dernières
+    const day = (n, at) => ({ n, at });
+    const now = new Date('2026-11-30T23:30:00Z'); // (le 1er décembre à Paris)
+    const many = [...Array(8)].map((_, i) => day(100 - i, `2026-11-30T23:${String(20 - i).padStart(2, '0')}:00Z`)).concat([day(90, '2026-11-30T22:30:00Z'), day(89, '2026-11-30T20:00:00Z'), day(88, null)]);
+    expect(t.deploysToday(many, now).map((d) => d.n)).toEqual([100, 99, 98, 97, 96, 95, 94, 93]);
+    expect(t.deploysToday(many.slice(8), now).map((d) => d.n)).toEqual([90, 89, 88]); // (aucune aujourd'hui : les dernières)
+    expect(t.deploysToday(null, now)).toEqual([]);
     // tous les enregistrements d'une mise en ligne : depuis la dernière réussie (une annulée ne compte pas)
     const chain = { workflow_runs: [
       { run_number: 766, display_title: 'C', status: 'in_progress', head_sha: 'ccc', head_commit: { message: 'C' } },

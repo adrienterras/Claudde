@@ -91,6 +91,14 @@ export async function withCommits(list, compare) {
   }));
 }
 
+// les mises en ligne montrées : toutes celles du jour (heure de Paris), et au moins les « min » dernières
+// (la liste, de la plus récente à la plus ancienne)
+export function deploysToday(list, now = new Date(), min = 5) {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const today = fmt.format(now);
+  return (list || []).filter((d, i) => i < min || (d && d.at && !Number.isNaN(Date.parse(d.at)) && fmt.format(new Date(d.at)) === today));
+}
+
 // les 30 jours du tableau (à l'heure de Paris), du plus ancien à aujourd'hui : « 2026-11-27 »
 export function lastDays(now = new Date(), n = 30) {
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });

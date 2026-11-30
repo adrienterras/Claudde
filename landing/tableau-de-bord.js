@@ -220,7 +220,8 @@ function oeuvresAnonymes(o) {
 
 function sante(s, v) {
   // (chaque mise en ligne se déplie : son titre en entier et tout ce qu'elle contient)
-  const deploys = (s.deploys || []).slice(0, 5).map((r) => {
+  // (toutes celles du jour, et au moins les 5 dernières : choisies par la fonction tableau-de-bord)
+  const deploys = (s.deploys || []).map((r) => {
     const [k, w] = DEPLOY[r.status] || ['info', r.status];
     // (une mise en ligne peut publier plusieurs enregistrements d'un coup : tous, dépliés)
     const commits = Array.isArray(r.commits) && r.commits.length ? r.commits : [{ title: r.full || r.title, detail: r.detail }];
@@ -243,7 +244,7 @@ function sante(s, v) {
   const one = (label, st, okText, badText) => `<li><span>${esc(label)}</span><span>${st === true ? pill('ok', okText) : st === 'test' ? pill('info', 'Mode test') : pill('bad', badText)}</span></li>`;
   return `<section class="tb-sec" id="tb-sante" aria-labelledby="tb-h-sante">
     <h2 id="tb-h-sante">Santé technique</h2>
-    <p class="tb-sub">Mises en ligne</p>
+    <p class="tb-sub">Mises en ligne du jour (au moins les 5 dernières)</p>
     <ul class="tb-list">${deploys}</ul>
     <p class="tb-sub">Erreurs des fonctions serveur, 7 jours</p>
     <ul class="tb-list err">${errs}</ul>
