@@ -48,4 +48,6 @@ jobs:
           COMMANDE: ${{ inputs.commande }}
           FORCER: ${{ inputs.forcer }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          # (si le jeton ci-dessus ne peut pas lire les clés du projet : la clé secrète, rangée ici)
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: node tools/imprimerie.js

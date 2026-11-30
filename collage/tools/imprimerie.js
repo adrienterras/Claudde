@@ -41,11 +41,16 @@ async function serviceKey() {
   if (process.env.SUPABASE_SERVICE_KEY) return process.env.SUPABASE_SERVICE_KEY;
   const token = process.env.SUPABASE_ACCESS_TOKEN;
   if (!token) throw new Error('ni SUPABASE_SERVICE_KEY ni SUPABASE_ACCESS_TOKEN');
-  const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/api-keys?reveal=true`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) throw new Error(`clés du projet illisibles : ${r.status}`);
-  const keys = await r.json();
-  const k = keys.find((x) => x.type === 'secret' && x.api_key && !/\*/.test(x.api_key)) || keys.find((x) => x.name === 'service_role' && x.api_key);
-  if (!k) throw new Error('aucune clé serveur dans le projet');
+  // (les clés en clair d'abord ; un jeton qui n'a pas ce droit lit au moins l'ancienne clé service_role)
+  let keys = null, status = 0;
+  for (const q of ['?reveal=true', '']) {
+    const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/api-keys${q}`, { headers: { Authorization: `Bearer ${token}` } });
+    status = r.status;
+    if (r.ok) { keys = await r.json(); break; }
+  }
+  const ok = (x) => x && typeof x.api_key === 'string' && x.api_key.length > 20 && !/[*•]/.test(x.api_key);
+  const k = (keys || []).find((x) => x.type === 'secret' && ok(x)) || (keys || []).find((x) => x.name === 'service_role' && ok(x));
+  if (!k) throw new Error(`clé serveur illisible avec SUPABASE_ACCESS_TOKEN (${status}) : ajoutez la clé secrète du projet (Supabase → Project Settings → API Keys) dans les secrets de l'environnement « production » de GitHub, sous le nom SUPABASE_SERVICE_KEY`);
   return k.api_key;
 }
 async function rest(method, p, body) {
