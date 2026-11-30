@@ -1158,7 +1158,7 @@ test.describe('Comptes utilisateurs', () => {
     await page.evaluate(() => {
       const uid = window.__fake.db.session.user.id;
       for (let i = 0; i < 29; i++) {
-        const date = new Date(Date.UTC(2026, 9, 1, 8, i)).toISOString();
+        const date = new Date(Date.now() - (60 - i) * 60e3).toISOString(); // (récentes : la purge des 60 jours ne les touche pas)
         const meta = { date, n: 2, work: true, comp: { style: 'nuage', W: 30, H: 40 }, settings: { mode: 'impression', format: 'cadre:30x40' } };
         if (i >= 27) meta.cart = { product: 'hd', qty: 1 };
         window.__fake.db.rows.push({ id: `w${i}`, user_id: uid, created_at: date, name: `Œuvre ${i}`, thumb: null, meta });
