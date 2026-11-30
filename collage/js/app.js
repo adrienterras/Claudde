@@ -46,7 +46,7 @@
   // avant que ces paramètres ne s'effacent)
   // la gestion des commandes est sur une page du site (les anciens liens des e-mails y mènent)
   if (/[?&]gestion-commandes\b/.test(location.search)) location.replace('../gestion-commandes.html');
-  const ACCOUNT_ARRIVAL = /[?&](compte|commandes|connexion|panier|commande=|recommander=|partage=|commande-oeuvre=|fichier-hd=)/.test(location.search);
+  const ACCOUNT_ARRIVAL = /[?&](compte|commandes|connexion|panier|commande=|recommander=|partage=|commande-oeuvre=|fichier-hd=|mon-fichier-hd=)/.test(location.search);
   // recommander une œuvre (depuis Mes commandes) : l'œuvre commandée se rouvre ; ni l'œuvre en cours ni la
   // dernière du compte ne se rouvrent ou ne se proposent à sa place (elles restent dans Mes œuvres)
   const REORDER = /[?&]recommander=/.test(location.search);
@@ -54,7 +54,9 @@
   const SHARE_TOKEN = (/[?&]partage=([A-Za-z0-9_-]{16,64})/.exec(location.search) || [])[1] || '';
   // l'équipe, depuis la page Gestion des commandes : ouvrir une œuvre commandée, ou en faire le fichier HD
   const STAFF_TASK = /[?&](commande-oeuvre|fichier-hd)=/.test(location.search);
-  const ARRIVAL_TASK = REORDER || !!SHARE_TOKEN || STAFF_TASK;
+  // le client, depuis Mes commandes : le fichier HD qu'il a acheté, au format choisi (voir clientHD)
+  const CLIENT_HD = /[?&]mon-fichier-hd=/.test(location.search);
+  const ARRIVAL_TASK = REORDER || !!SHARE_TOKEN || STAFF_TASK || CLIENT_HD;
   let genHintSeen = false; // la note « Cliquez pour générer… » a servi pendant cette visite
   const lsSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* ignoré */ } };
   // Échappe toute donnée (nom de fichier, titre, réponse de Claude, ligne de la base) insérée dans du HTML.
@@ -5260,6 +5262,59 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     } catch (e) { return true; }
   }
 
+  // l'image (JPEG ou PNG) de la feuille ex (l'œuvre, posée ou non sur sa feuille) à l'échelle s (px par cm),
+  // plus petite si l'appareil ne peut pas : { blob, scale, rw, rh } ; say : le message d'avancement
+  async function renderRaster(ex, s, type, say) {
+    const saveStatus = say || (() => {});
+    const posed = ex.ox > 0 || ex.oy > 0;
+    // Safari (iPhone, iPad) : un canvas au-delà de sa mémoire reste vide, sans erreur, et le JPEG
+    // qui en sort est tout noir. L'image rendue est donc vérifiée ; si elle est vide, on réessaie
+    // plus petit : d'abord sous la limite de Safari (16,7 Mpx), puis de 40 % à chaque essai (une toile
+    // de 130 × 97 cm à 300 dpi fait 176 Mpx), jusqu'à sept fois.
+    let blob = null, scale = s, rw = 0, rh = 0;
+    for (let attempt = 0; attempt < 8 && !blob; attempt++) {
+      if (attempt) { scale = Math.min(scale * 0.6, Math.sqrt(16.7e6 / (ex.W * ex.H))); saveStatus(tr('Image trop grande pour cet appareil : nouvel essai plus petit…')); await tick(); }
+      await hydrateHD(ex.comp, scale);
+      await sharpenHD(ex.comp, scale);
+      if (!attempt) saveStatus(tr('Rendu de l’image…'));
+      await tick();
+      const c = Extract.makeCanvas(ex.W * scale, ex.H * scale);
+      const x = c.getContext('2d');
+      if (x) {
+        x.imageSmoothingQuality = 'high';
+        const shadows = false; // pas d'ombre portée
+        if (posed) {
+          // la feuille blanche ; l'œuvre posée en (ox, oy), rognée à sa zone (ce qui dépasse de
+          // l'œuvre — une page de fond, un dessin au bord — reste sous la bordure ou le passe-partout)
+          x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+          x.save();
+          x.translate(ex.ox * scale, ex.oy * scale);
+          x.beginPath(); x.rect(0, 0, ex.comp.W * scale, ex.comp.H * scale); x.clip();
+        }
+        Compose.renderBg(x, ex.comp, scale, shadows);
+        Compose.renderItems(x, ex.comp, scale, shadows);
+        // la bordure repasse par-dessus, en mordant de 1 mm sur l'œuvre : ni le bord d'une page de fond
+        // scannée (un liseré gris), ni le demi-pixel du rognage ne restent visibles (le rognage est
+        // levé d'abord : sinon son bord antialiasé laisserait une pointe de teinte aux coins)
+        if (posed) {
+          x.restore();
+          const bx = Math.ceil((ex.ox + EXPORT_BLEED_CM) * scale), by = Math.ceil((ex.oy + EXPORT_BLEED_CM) * scale);
+          x.fillStyle = '#fff';
+          x.fillRect(0, 0, c.width, by); x.fillRect(0, c.height - by, c.width, by);
+          x.fillRect(0, 0, bx, c.height); x.fillRect(c.width - bx, 0, bx, c.height);
+        }
+      }
+      releaseHD();
+      if (x && !blankCanvas(c)) {
+        // pour l'impression, un JPEG moins compressé : les traits fins ne sont pas lissés
+        blob = await new Promise((r) => c.toBlob(r, type, 0.95));
+        rw = c.width; rh = c.height;
+      }
+      Extract.release(c);
+    }
+    if (!blob) throw new Error('toBlob');
+    return { blob, scale, rw, rh };
+  }
   async function exportImage() {
     if (document.body.classList.contains('no-export')) return; // (réservé à l'équipe : voir syncTeamTools)
     if (!state.comp) return;
@@ -5286,52 +5341,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
         return;
       }
       const type = $('fmt').value;
-      // Safari (iPhone, iPad) : un canvas au-delà de sa mémoire reste vide, sans erreur, et le JPEG
-      // qui en sort est tout noir. L'image rendue est donc vérifiée ; si elle est vide, on réessaie
-      // plus petit : d'abord sous la limite de Safari (16,7 Mpx), puis de 40 % à chaque essai (une toile
-      // de 130 × 97 cm à 300 dpi fait 176 Mpx), jusqu'à sept fois.
-      let blob = null, scale = s, rw = 0, rh = 0;
-      for (let attempt = 0; attempt < 8 && !blob; attempt++) {
-        if (attempt) { scale = Math.min(scale * 0.6, Math.sqrt(16.7e6 / (ex.W * ex.H))); saveStatus(tr('Image trop grande pour cet appareil : nouvel essai plus petit…')); await tick(); }
-        await hydrateHD(ex.comp, scale);
-        await sharpenHD(ex.comp, scale);
-        if (!attempt) saveStatus(tr('Rendu de l’image…'));
-        await tick();
-        const c = Extract.makeCanvas(ex.W * scale, ex.H * scale);
-        const x = c.getContext('2d');
-        if (x) {
-          x.imageSmoothingQuality = 'high';
-          const shadows = false; // pas d'ombre portée
-          if (posed) {
-            // la feuille blanche ; l'œuvre posée en (ox, oy), rognée à sa zone (ce qui dépasse de
-            // l'œuvre — une page de fond, un dessin au bord — reste sous la bordure ou le passe-partout)
-            x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-            x.save();
-            x.translate(ex.ox * scale, ex.oy * scale);
-            x.beginPath(); x.rect(0, 0, ex.comp.W * scale, ex.comp.H * scale); x.clip();
-          }
-          Compose.renderBg(x, ex.comp, scale, shadows);
-          Compose.renderItems(x, ex.comp, scale, shadows);
-          // la bordure repasse par-dessus, en mordant de 1 mm sur l'œuvre : ni le bord d'une page de fond
-          // scannée (un liseré gris), ni le demi-pixel du rognage ne restent visibles (le rognage est
-          // levé d'abord : sinon son bord antialiasé laisserait une pointe de teinte aux coins)
-          if (posed) {
-            x.restore();
-            const bx = Math.ceil((ex.ox + EXPORT_BLEED_CM) * scale), by = Math.ceil((ex.oy + EXPORT_BLEED_CM) * scale);
-            x.fillStyle = '#fff';
-            x.fillRect(0, 0, c.width, by); x.fillRect(0, c.height - by, c.width, by);
-            x.fillRect(0, 0, bx, c.height); x.fillRect(c.width - bx, 0, bx, c.height);
-          }
-        }
-        releaseHD();
-        if (x && !blankCanvas(c)) {
-          // pour l'impression, un JPEG moins compressé : les traits fins ne sont pas lissés
-          blob = await new Promise((r) => c.toBlob(r, type, 0.95));
-          rw = c.width; rh = c.height;
-        }
-        Extract.release(c);
-      }
-      if (!blob) throw new Error('toBlob');
+      const { blob, scale, rw, rh } = await renderRaster(ex, s, type, saveStatus);
       if (scale < s) notice(tr`Image réduite à ${rw} × ${rh} px : cet appareil ne peut pas en produire une plus grande.`);
       const fname = exportFileName(type === 'image/png' ? 'png' : 'jpg');
       if (await saveFile(blob, fname)) await recordExport(blob, fname);
@@ -9854,6 +9864,77 @@ Réponds uniquement avec ce JSON :
     const go = requireAccount(tr('gérer les commandes'), () => staffTask(q));
     const A = window.Account;
     if (A && A.enabled) { let once = false; A.onChange(() => { if (once) return; once = true; setTimeout(go, 0); }); }
+  }
+
+  // Le fichier HD acheté seul (article « Fichier HD ») : depuis Mes commandes, dans un cadre invisible de
+  // la page (?mon-fichier-hd=<commande>&article=<n>&format=jpg|png|pdf&coulisse=1). L'œuvre commandée (dans
+  // le compte du client) est relue sans rien toucher sur cet appareil (ni œuvre en cours, ni Mes œuvres :
+  // state.resuming reste levé), mise à la taille achetée (avec la bordure blanche choisie), à 300 dpi
+  // dans la limite de la mémoire de l'appareil, puis rendue à la page, qui la télécharge.
+  const HD_TYPES = { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' };
+  const HD_PAID = ['payee', 'en_preparation', 'expediee', 'livree'];
+  async function clientHD(q) {
+    const A = window.Account;
+    const orderId = q.get('mon-fichier-hd') || '', index = Math.max(0, Math.floor(Number(q.get('article')) || 0));
+    const fmt = HD_TYPES[q.get('format')] ? q.get('format') : 'jpg';
+    if (!BACKSTAGE) { notice(tr('Le fichier HD se télécharge depuis Mes commandes.')); return; }
+    if (!(A && A.enabled && A.user())) { staffSay(tr('Connectez-vous pour télécharger votre fichier HD.')); return; }
+    let rows = [];
+    try { rows = await A.orders.list(); } catch (e) { console.error(e); staffSay(tr`Commandes indisponibles : ${e.message}`); return; }
+    const order = rows.find((o) => o.id === orderId) || null;
+    const it = order && (order.items || [])[index];
+    if (!it || it.product !== 'hd' || !it.compId || !HD_PAID.includes(order.status)) { staffSay(tr('Ce fichier HD est introuvable.')); return; }
+    backstage({ kind: 'progress', text: tr('Ouverture de votre œuvre…'), pct: 5 });
+    clearStage();
+    state.resuming = true; // (et le reste : rien de ce qui suit ne s'enregistre ici)
+    const rec = await restoreComposition(`cloud:${it.compId}`);
+    if (!rec || !state.comp) { staffSay(tr('Votre œuvre n’a pas pu être rouverte. Réessayez dans un instant.')); return; }
+    busyOn(tr`Fichier HD de ${order.ref}`);
+    const step = (text, pct) => backstage({ kind: 'progress', text, pct });
+    try {
+      const { w, h, sheet } = orderSheet(it);
+      const comp = printCopy(state.comp, w, h);
+      const W = sheet ? sheet.W : w, H = sheet ? sheet.H : h;
+      const ex = { comp, W, H, ox: sheet ? sheet.ox : 0, oy: sheet ? sheet.oy : 0 };
+      const target = 300 / 2.54;
+      let blob = null, dpi = 300;
+      if (fmt === 'pdf') {
+        // (300 dpi dans la limite de la mémoire de l'appareil, comme le fichier de l'équipe)
+        let s = target;
+        if (W * H * s * s > MAX_PIXELS()) s = Math.sqrt(MAX_PIXELS() / (W * H));
+        dpi = Math.round(s * 2.54);
+        step(tr('Images en haute définition…'), 20);
+        await hydrateHD(comp, s);
+        step(tr('Netteté des dessins…'), 45);
+        await sharpenHD(comp, s);
+        step(tr('Assemblage du PDF…'), 65);
+        await tick();
+        blob = await exportPdf(comp, s, sheet);
+        releaseHD();
+      } else {
+        let s = target;
+        if (W * H * s * s > MAX_PIXELS()) s = Math.sqrt(MAX_PIXELS() / (W * H));
+        step(tr('Images en haute définition…'), 20);
+        const r = await renderRaster(ex, s, HD_TYPES[fmt], (text) => step(text, 60));
+        blob = r.blob;
+        dpi = Math.round(r.scale * 2.54);
+      }
+      step(tr('Fichier prêt…'), 95);
+      const name = `${order.ref}-${(it.title || 'oeuvre').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oeuvre'}-HD.${fmt}`;
+      backstage({ kind: 'done', blob, name, dpi, format: fmt, text: tr`Votre fichier HD est prêt (${dpi} dpi).` });
+      window.Atelier.track('Fichier HD client', { format: fmt });
+    } catch (e) {
+      console.error(e);
+      releaseHD();
+      staffSay(tr`Le fichier HD n’a pas pu être fait sur cet appareil : ${(e && e.message) || ''}`);
+    } finally { busyOff(); }
+  }
+  if (CLIENT_HD) {
+    backstage({ kind: 'progress', text: tr('Ouverture de l’atelier…'), pct: 2 });
+    const q = new URLSearchParams(location.search);
+    const A = window.Account;
+    if (!(A && A.enabled)) staffSay(tr('Comptes indisponibles : rechargez la page.'));
+    else { let once = false; A.onChange(() => { if (once) return; once = true; setTimeout(() => clientHD(q), 0); }); }
   }
 
   // Retour de la page de paiement (?commande=REF) d'une commande partie avant la page « Mes commandes » du

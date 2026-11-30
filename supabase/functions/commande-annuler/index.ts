@@ -1,6 +1,7 @@
 // Fonction « commande-annuler » : annule une commande et la rembourse (Stripe).
 // - le client, pour sa propre commande, tant qu'elle est « payée » (pas encore en préparation : les
-//   œuvres sont personnalisées, une fois lancées elles ne s'annulent plus) ;
+//   œuvres sont personnalisées, une fois lancées elles ne s'annulent plus) et que le fichier HD acheté
+//   n'a pas été téléchargé (hd_downloaded_at) ;
 // - l'administrateur (double authentification), tant qu'elle n'est pas expédiée.
 // Le statut passe d'abord à « annulée » (une seule fois, même si deux demandes se croisent), puis le
 // remboursement part ; s'il échoue, la commande revient à son statut. E-mails : client et boutique.
@@ -27,6 +28,8 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f-]{36}$/.test(id)) return reply(400, { error: 'commande inconnue' });
     const [order] = (await rest('GET', `orders?id=eq.${id}&select=*`)) || [];
     if (!order || (!admin && order.user_id !== user.id)) return reply(404, { error: 'commande inconnue' });
+    // le fichier HD acheté déjà téléchargé : contenu numérique fourni, le client n'annule plus (l'équipe, si)
+    if (!admin && order.hd_downloaded_at) return reply(409, { error: 'le fichier HD de cette commande a déjà été téléchargé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art' });
     const allowed = admin ? ['payee', 'en_preparation'] : ['payee'];
     if (!allowed.includes(order.status)) {
       return reply(409, { error: order.status === 'annulee' ? 'commande déjà annulée' : 'cette commande est déjà en préparation : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art' });

@@ -100,3 +100,21 @@
 .od-cancel.confirm { border-color: #8a3a26; background: #8a3a26; color: #fff; font-weight: 600; }
 .od-cancel:disabled { opacity: .6; cursor: default; }
 .od-note { margin: 0; font-size: .8rem; color: var(--muted); text-align: center; }
+
+/* le fichier HD acheté : le choix du format, l'avancement, le message (voir commandes.js) */
+.od-items li.od-hd { display: grid; grid-template-columns: none; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); align-items: start; }
+.od-hd p { margin: 0; }
+.od-hd-title { font-weight: 600; color: var(--ink); }
+.od-hd-text { font-size: .9rem; color: var(--ink-2); }
+.od-hd-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.od-hd-btn { appearance: none; border: 1px solid var(--ink); border-radius: 999px; padding: 11px 10px; background: var(--ink); font: inherit; font-size: .9rem; font-weight: 600; color: var(--craie); cursor: pointer; }
+.od-hd-btn:hover { background: #000; }
+.od-hd-btn:disabled { opacity: .45; cursor: default; }
+.od-hd-help { font-size: .78rem; color: var(--muted); }
+.od-hd-progress { display: grid; gap: 6px; }
+.od-hd-bar { display: block; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.od-hd-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--ink); transition: width .4s ease; }
+.od-hd-step { font-size: .82rem; color: var(--ink-2); }
+.od-hd-msg { font-size: .86rem; color: var(--accent); }
+.od-hd-msg.err { color: var(--argile); }
+.od-backstage { position: fixed; left: -12000px; top: 0; width: 1280px; height: 900px; border: 0; visibility: hidden; pointer-events: none; }

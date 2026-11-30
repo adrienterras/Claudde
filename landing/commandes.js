@@ -8,6 +8,11 @@
  * du module partagé avec le serveur et les e-mails (supabase/functions/_shared/commande.js, publié à la
  * racine du site sous le nom commande-partage.js).
  *
+ * Le fichier HD acheté seul : téléchargé ici, au format choisi (JPEG, PNG, PDF). Il est fait dans ce
+ * navigateur par l'atelier, ouvert dans un cadre invisible (atelier/?mon-fichier-hd=…, voir clientHD dans
+ * app.js), depuis l'œuvre commandée ; le premier téléchargement est noté par le serveur (la commande ne
+ * s'annule plus ; une commande de fichiers HD seulement n'a pas de suivi de livraison et passe « livrée »).
+ *
  * Adresses : commandes.html#AG-… ouvre cette commande (lien des e-mails) ; ?commande=AG-… est le retour
  * de la page de paiement (merci, la commande apparaît dès que Stripe a prévenu le serveur, et les œuvres
  * payées quittent le panier de cet appareil).
@@ -30,6 +35,9 @@ const STATUS = {
   expediee: 'Expédiée', livree: 'Livrée', annulee: 'Annulée',
 };
 const STEPS = [['payee', 'Confirmée'], ['en_preparation', 'En préparation'], ['expediee', 'Expédiée'], ['livree', 'Livrée']];
+// une commande de fichiers HD seulement : rien à livrer
+const hdOnly = (o) => (o.items || []).length > 0 && (o.items || []).every((it) => it.product === 'hd');
+const HD_PAID = ['payee', 'en_preparation', 'expediee', 'livree'];
 const deliveryName = (o) => (o.delivery === 'express' ? t('Chronopost express, à domicile en 24 h') : t('Colissimo, à domicile (2 à 3 jours)'));
 const subtotalOf = (o) => (o.subtotal_cents != null ? o.subtotal_cents : Number(o.total_cents || 0) - Number(o.shipping_cents || 0));
 const addressLines = (o) => {
@@ -164,7 +172,7 @@ function fillDetail(o) {
     parts.push(`<p class="od-cancelled">${esc(o.cancelled_at ? tf('Commande annulée le {0}. Le remboursement est fait sur votre moyen de paiement (5 à 10 jours en général).', day(o.cancelled_at)) : t('Commande annulée. Le remboursement est fait sur votre moyen de paiement (5 à 10 jours en général).'))}</p>`);
   } else if (pending) {
     parts.push(`<p class="od-cancelled">${esc(t('Le paiement de cette commande n’est pas encore confirmé.'))}</p>`);
-  } else {
+  } else if (!hdOnly(o)) {
     parts.push(`<ol class="od-steps" aria-label="${esc(t('Avancement'))}">${STEPS.map(([k, label], i) => `<li class="${i <= step ? 'done' : ''}${i === step ? ' now' : ''}"${i === step ? ' aria-current="step"' : ''}><i></i>${esc(t(label))}</li>`).join('')}</ol>`);
   }
   parts.push(`<section class="od-sec"><h3>${esc(t('Vos œuvres'))}</h3><ul class="od-items" id="od-items"></ul>
@@ -186,7 +194,7 @@ function fillDetail(o) {
   body.innerHTML = parts.join('');
   // les œuvres : le visuel dans son cadre, le titre, l'article, le prix
   const ul = $('od-items');
-  (o.items || []).forEach((it) => {
+  (o.items || []).forEach((it, i) => {
     const li = document.createElement('li');
     const v = document.createElement('span');
     v.className = 'od-vis';
@@ -209,6 +217,7 @@ function fillDetail(o) {
     }
     li.append(v, txt, price);
     ul.appendChild(li);
+    if (it.product === 'hd' && it.compId && HD_PAID.includes(o.status)) ul.appendChild(hdBox(o, i));
   });
   const actions = $('od-actions');
   // la facture (faite par Stripe après le paiement) : demandée au serveur au moment du clic
@@ -236,7 +245,7 @@ function fillDetail(o) {
     actions.appendChild(f);
   }
   // annuler, tant que la commande est payée (pas encore en préparation) : remboursée aussitôt
-  if (o.status === 'payee') {
+  if (o.status === 'payee' && !o.hd_downloaded_at) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'od-cancel';
@@ -272,6 +281,124 @@ function fillDetail(o) {
     actions.insertAdjacentHTML('beforeend', `<p class="od-note">${esc(t('Une question ? Écrivez-nous à contact@ateliergribouille.art en indiquant la référence de la commande.'))}</p>`);
   }
 }
+
+// ---------- le fichier HD acheté : le télécharger au format choisi ----------
+let hdJob = null; // { orderId, index, format, frame, pct, text, timer } : un fichier à la fois
+let hdMsg = null; // { orderId, index, text, err } : le dernier message, gardé quand le détail se redessine
+const HD_FORMATS = [['jpg', 'JPEG'], ['png', 'PNG'], ['pdf', 'PDF']];
+function hdBox(o, index) {
+  const li = document.createElement('li');
+  li.className = 'od-hd';
+  const it = o.items[index];
+  const busy = hdJob && hdJob.orderId === o.id && hdJob.index === index;
+  li.innerHTML = `<p class="od-hd-title">${esc(t('Votre fichier HD'))}</p>
+    <p class="od-hd-text">${esc(tf('300 dpi, aux dimensions de votre œuvre ({0}). Choisissez le format :', (it.label || '').replace(/^Fichier HD\s*/i, '') || t('taille achetée')))}</p>
+    <div class="od-hd-btns" role="group" aria-label="${esc(t('Format du fichier'))}"></div>
+    <p class="od-hd-help">${esc(t('JPEG : le plus léger, pour partager ou faire imprimer. PNG : sans aucune compression. PDF : à l’échelle, pour un imprimeur.'))}</p>`;
+  const btns = li.querySelector('.od-hd-btns');
+  HD_FORMATS.forEach(([f, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'od-hd-btn';
+    b.dataset.format = f;
+    b.textContent = label;
+    b.disabled = !!hdJob;
+    b.onclick = () => startHD(o, index, f);
+    btns.appendChild(b);
+  });
+  if (busy) {
+    const bar = document.createElement('div');
+    bar.className = 'od-hd-progress';
+    bar.innerHTML = `<span class="od-hd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(hdJob.pct)}"><i style="width:${Math.round(hdJob.pct)}%"></i></span><span class="od-hd-step">${esc(hdJob.text)}</span>`;
+    li.appendChild(bar);
+  }
+  if (hdMsg && hdMsg.orderId === o.id && hdMsg.index === index) li.insertAdjacentHTML('beforeend', `<p class="od-hd-msg${hdMsg.err ? ' err' : ''}" role="status">${esc(hdMsg.text)}</p>`);
+  if (!o.hd_downloaded_at && o.status === 'payee') li.insertAdjacentHTML('beforeend', `<p class="od-note">${esc(t('Une fois le fichier téléchargé, la commande ne peut plus être annulée.'))}</p>`);
+  return li;
+}
+function hdRepaint() {
+  if (!hdJob) return;
+  const o = orders.find((x) => x.id === hdJob.orderId);
+  if (o && !$('o-detail').hidden && $('od-title') && $('od-title').textContent === o.ref) {
+    const bar = document.querySelector('.od-hd-progress');
+    if (bar) {
+      bar.querySelector('i').style.width = `${Math.round(hdJob.pct)}%`;
+      bar.querySelector('.od-hd-bar').setAttribute('aria-valuenow', String(Math.round(hdJob.pct)));
+      bar.querySelector('.od-hd-step').textContent = hdJob.text;
+    } else fillDetail(o);
+  }
+}
+function hdRefill(orderId) {
+  const o = orders.find((x) => x.id === orderId);
+  if (o && !$('o-detail').hidden && $('od-title') && $('od-title').textContent === o.ref) fillDetail(o);
+}
+// (sans nouvelles de l'atelier pendant 3 minutes : abandon, dit au client)
+function hdWatch() {
+  clearTimeout(hdJob.timer);
+  hdJob.timer = setTimeout(() => hdEnd(t('Le fichier HD n’a pas pu être fait : l’atelier ne répond plus. Réessayez, de préférence depuis un ordinateur.'), true), 180000);
+}
+function hdGuard(e) { e.preventDefault(); e.returnValue = ''; }
+function startHD(o, index, format) {
+  if (hdJob) return;
+  hdMsg = null;
+  const frame = document.createElement('iframe');
+  frame.className = 'od-backstage';
+  frame.title = t('Préparation du fichier HD');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.src = `atelier/?mon-fichier-hd=${encodeURIComponent(o.id)}&article=${index}&format=${format}&coulisse=1${en() ? '&lang=en' : ''}`;
+  hdJob = { orderId: o.id, index, format, frame, pct: 2, text: t('Ouverture de l’atelier…'), timer: 0 };
+  document.body.appendChild(frame);
+  window.addEventListener('beforeunload', hdGuard);
+  hdWatch();
+  hdRefill(o.id);
+}
+function hdEnd(text, err) {
+  if (!hdJob) return;
+  const { orderId, index, frame } = hdJob;
+  clearTimeout(hdJob.timer);
+  frame.remove();
+  hdJob = null;
+  window.removeEventListener('beforeunload', hdGuard);
+  hdMsg = { orderId, index, text, err: !!err };
+  hdRefill(orderId);
+}
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+window.addEventListener('message', async (e) => {
+  if (!hdJob || e.origin !== location.origin || e.source !== hdJob.frame.contentWindow) return;
+  const m = e.data || {};
+  if (m.atelier !== 'fichier-hd') return;
+  if (m.kind === 'progress') {
+    hdJob.pct = Math.max(hdJob.pct, Math.min(99, Number(m.pct) || 0));
+    if (m.text) hdJob.text = String(m.text);
+    hdWatch();
+    hdRepaint();
+  } else if (m.kind === 'done' && m.blob instanceof Blob) {
+    const job = hdJob;
+    const name = String(m.name || `fichier-hd.${job.format}`).replace(/[^A-Za-z0-9._-]/g, '-');
+    // le premier téléchargement, noté par le serveur avant de donner le fichier
+    try {
+      const r = await A.orders.hdDownloaded(job.orderId);
+      const o = orders.find((x) => x.id === job.orderId);
+      if (o && r) { o.hd_downloaded_at = r.hd_downloaded_at || o.hd_downloaded_at || new Date().toISOString(); if (r.status) o.status = r.status; }
+    } catch (err) {
+      console.error(err);
+      // (le serveur n'a pas pu le noter : le fichier est donné quand même)
+    }
+    saveBlob(m.blob, name);
+    const dpi = Number(m.dpi) || 0;
+    hdEnd(dpi && dpi < 290
+      ? tf('Votre fichier HD est téléchargé, à {0} dpi : cet appareil manque de mémoire pour 300 dpi. Pour la pleine définition, téléchargez-le depuis un ordinateur.', dpi)
+      : tf('Votre fichier HD est téléchargé ({0}). Vous pouvez le télécharger à nouveau ici, dans le format de votre choix.', String(job.format).toUpperCase()));
+    renderList();
+  } else if (m.kind === 'error') hdEnd(String(m.text || t('Le fichier HD n’a pas pu être fait.')), true);
+});
 
 $('od-close').addEventListener('click', closeDetail);
 $('o-detail').addEventListener('click', (e) => { if (e.target === $('o-detail')) closeDetail(); });

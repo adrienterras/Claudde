@@ -816,10 +816,20 @@
   // les commandes du compte (« Mes commandes »), les plus récentes d'abord
   async function ordersList() {
     if (!user) return [];
-    const { data, error } = await client.from('orders').select('id, ref, status, created_at, paid_at, items, subtotal_cents, shipping_cents, total_cents, delivery, carrier, tracking, shipping, cancelled_at')
-      .eq('user_id', user.id).order('created_at', { ascending: false }).range(0, 49);
+    const cols = 'id, ref, status, created_at, paid_at, items, subtotal_cents, shipping_cents, total_cents, delivery, carrier, tracking, shipping, cancelled_at';
+    const read = (c) => client.from('orders').select(c).eq('user_id', user.id).order('created_at', { ascending: false }).range(0, 49);
+    let { data, error } = await read(`${cols}, hd_downloaded_at`);
+    // (la colonne du fichier HD téléchargé pas encore créée sur le serveur : la liste sans elle)
+    if (error && /hd_downloaded_at/.test(error.message || '')) ({ data, error } = await read(cols));
     err(error);
     return data || [];
+  }
+  // le fichier HD acheté, téléchargé pour la première fois : noté par le serveur (la commande ne s'annule
+  // plus ; une commande de fichiers HD seulement passe « livrée ») ; rend la commande à jour
+  async function ordersHdDownloaded(id) {
+    const { data, error } = await client.rpc('order_hd_download', { p_order: id });
+    err(error);
+    return data || null;
   }
 
   // ---------- Exports (fichiers téléchargés) dans le compte ----------
@@ -950,7 +960,7 @@
     isAdmin, canDashboard, adminList, adminPage: ADMIN_PAGE, mfaState, mfaEnroll, mfaPending, mfaVerify, dashboard,
     limits: { max: WORK_MAX, keepDays: WORK_KEEP_DAYS },
     exports: { list: exportsList, put: exportPut, url: exportUrl, blob: exportBlob, del: exportDel },
-    orders: { checkout: ordersCheckout, list: ordersList, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },
+    orders: { checkout: ordersCheckout, list: ordersList, hdDownloaded: ordersHdDownloaded, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },
     contactEmail: cfg.contactEmail || '',
   };
 })();

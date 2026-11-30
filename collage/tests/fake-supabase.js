@@ -170,6 +170,23 @@
       if (row) row.n++; else db.usage.push({ d, kind: args.p_kind, n: 1 });
       persist(); return ok(null);
     }
+    // le fichier HD acheté, téléchargé par le client (comme order_hd_download dans schema.sql)
+    if (name === 'order_hd_download') {
+      const u = db.session && db.session.user;
+      const o = db.rows.find((r) => r.__table === 'orders' && r.id === args.p_order);
+      if (!o || !u || o.user_id !== u.id) return ko('commande inconnue');
+      if (!['payee', 'en_preparation', 'expediee', 'livree'].includes(o.status)) return ko('commande non payée');
+      if (!(o.items || []).some((it) => it.product === 'hd')) return ko('pas de fichier HD dans cette commande');
+      if (!o.hd_downloaded_at) {
+        const only = (o.items || []).every((it) => it.product === 'hd') && o.status === 'payee';
+        o.hd_downloaded_at = new Date().toISOString();
+        if (only) o.status = 'livree';
+        logOrder(o.id, 'le client', only ? 'fichier HD téléchargé par le client : livrée' : 'fichier HD téléchargé par le client');
+        persist();
+      }
+      window.__fake.calls.push(['hd-download', o.id]);
+      return ok({ status: o.status, hd_downloaded_at: o.hd_downloaded_at });
+    }
     if (name === 'order_log_hd') {
       const u = db.session && db.session.user;
       if (!isStaff(u)) return ko('réservé à l’équipe');
@@ -286,6 +303,7 @@
           persist();
           return ok({ order: o, mailed: before !== o.status });
         }
+        if (!admin && o.hd_downloaded_at) return fnError('le fichier HD de cette commande a déjà été téléchargé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         if (!(admin ? ['payee', 'en_preparation'] : ['payee']).includes(o.status)) return fnError('cette commande est déjà en préparation : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         o.status = 'annulee'; o.refund = 're_fake'; persist();
         logOrder(o.id, admin && o.user_id !== u.id ? actorOf(u) : 'le client', `annulée et remboursée (${((o.total_cents || 0) / 100).toFixed(2).replace('.', ',')} €)`);

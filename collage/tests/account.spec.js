@@ -774,6 +774,75 @@ test.describe('Comptes utilisateurs', () => {
     expect(Math.abs(bh - eh)).toBeLessThan(0.1);
   });
 
+  test('fichier HD acheté seul : téléchargé par le client dans Mes commandes, au format choisi ; ensuite plus d’annulation', async ({ acc }) => {
+    test.setTimeout(300000);
+    const { page } = acc;
+    await page.goto('index.html?paiement=test');
+    await page.waitForFunction(() => window.AtelierGribouille && window.Account && window.Account.enabled);
+    await signUpAndIn(page, 'hd@example.org', 'Rouge-Soleil-42', 'Camille');
+    await page.setInputFiles('#file', ['page-cutout.png', 'page-two.png'].map(fixture));
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length >= 2 && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    await page.evaluate(() => AtelierGribouille.setMode('impression'));
+    await openStep(page, 'export-section');
+    await page.locator('#add-cart').click();
+    await page.locator('#cart-add input[name="cart-prod"][value="hd"]').check({ force: true });
+    await page.locator('#cart-add .cart-hd [data-size="21x30"]').click(); // (la plus petite taille : un test rapide)
+    await page.locator('#cart-add-ok').click();
+    await expect(page.locator('#cart-add')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.__fake.db.rows.filter((r) => r.meta && r.meta.cart).length), { timeout: 60000 }).toBe(1);
+    if (!(await page.locator('#cart').isVisible())) await page.locator('.cart-btn-desk').click();
+    await page.locator('#cart-consent').check();
+    await page.locator('#cart-order').click();
+    await page.waitForURL(/commandes\.html\?commande=AG-/, { timeout: 30000 });
+    await expect.poll(() => page.evaluate(() => (window.__fake.db.rows.find((r) => r.__table === 'orders') || {}).status), { timeout: 60000 }).toBe('payee');
+    const order = await page.evaluate(() => window.__fake.db.rows.find((r) => r.__table === 'orders'));
+    expect(order.items.map((it) => it.product)).toEqual(['hd']);
+    // le détail : pas de suivi de livraison, le fichier HD à télécharger, l'annulation encore possible
+    await page.locator('#o-list .o-item').first().click();
+    const d = page.locator('#o-detail');
+    await expect(d).toBeVisible();
+    await expect(d.locator('.od-steps')).toHaveCount(0);
+    const box = d.locator('.od-hd');
+    await expect(box).toContainText('Votre fichier HD');
+    await expect(box.locator('.od-hd-btn')).toHaveText(['JPEG', 'PNG', 'PDF']);
+    await expect(box).toContainText('ne peut plus être annulée');
+    await expect(d.locator('.od-cancel')).toBeVisible();
+    // (les œuvres du compte, avant : la coulisse n'en crée ni n'en change aucune)
+    const works = () => page.evaluate(() => JSON.stringify(window.__fake.db.rows.filter((r) => !r.__table).map((r) => [r.id, r.name, JSON.stringify(r.meta)]).sort()));
+    const worksBefore = await works();
+    // JPEG : fait en coulisse (cadre invisible), avec la barre d'avancement, puis téléchargé
+    const dl1 = page.waitForEvent('download', { timeout: 180000 });
+    await box.locator('[data-format="jpg"]').click();
+    await expect(page.locator('iframe.od-backstage')).toHaveCount(1);
+    await expect(d.locator('.od-hd-bar')).toBeVisible();
+    const f1 = await dl1;
+    expect(f1.suggestedFilename()).toMatch(new RegExp(`^${order.ref}-.*-HD\\.jpg$`));
+    const jpg = require('fs').readFileSync(await f1.path());
+    expect(jpg[0]).toBe(0xff); expect(jpg[1]).toBe(0xd8);
+    await expect(page.locator('iframe.od-backstage')).toHaveCount(0);
+    await expect(d.locator('.od-hd-msg')).toContainText('Votre fichier HD est téléchargé (JPG)');
+    // noté par le serveur : la commande (fichiers HD seulement) est livrée, l'annulation disparaît
+    const after = await page.evaluate((id) => window.__fake.db.rows.find((r) => r.__table === 'orders' && r.id === id), order.id);
+    expect(after.status).toBe('livree');
+    expect(after.hd_downloaded_at).toBeTruthy();
+    await expect(d.locator('.od-cancel')).toHaveCount(0);
+    await expect(box).not.toContainText('ne peut plus être annulée');
+    expect(await page.evaluate(async (id) => { try { await (await window.SiteAccount.account()).orders.cancel(id); return 'annulée'; } catch (e) { return e.message; } }, order.id)).toContain('déjà été téléchargé');
+    // à nouveau, en PDF : à la taille achetée
+    const dl2 = page.waitForEvent('download', { timeout: 180000 });
+    await d.locator('.od-hd [data-format="pdf"]').click();
+    const f2 = await dl2;
+    expect(f2.suggestedFilename()).toMatch(/-HD\.pdf$/);
+    const pdf = require('fs').readFileSync(await f2.path()).toString('latin1');
+    expect(pdf.startsWith('%PDF')).toBe(true);
+    const mb = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf);
+    const [bw, bh] = [Number(mb[1]) / 72 * 2.54, Number(mb[2]) / 72 * 2.54].sort((a, b) => a - b);
+    const area = { '21x30': [21, 29.7], '30x40': [30, 40], '40x50': [40, 50], '50x70': [50, 70], '70x100': [70, 100] }[order.items[0].size];
+    expect(Math.abs(bw - area[0])).toBeLessThan(0.1);
+    expect(Math.abs(bh - area[1])).toBeLessThan(0.1);
+    expect(await works()).toBe(worksBefore);
+  });
+
   test('Originaux : le guide de découpe est fait à l’ajout au panier, rangé avec la commande, joint à la confirmation ; l’équipe le télécharge et le renvoie', async ({ acc }) => {
     test.setTimeout(240000);
     const { page } = acc;

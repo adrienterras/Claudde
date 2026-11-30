@@ -72,7 +72,7 @@ France métropolitaine uniquement, à domicile. Le client choisit sur la page de
 - **Chronopost express**, en 24 h, s'il y a un tirage dans le panier.
 
 Le prix est celui de l'article le plus cher à expédier, plus 5 € par article imprimé de plus. Le kit DIY
-a sa livraison standard comprise ; le fichier HD et le guide n'ont rien à livrer. Le panier affiche la
+a sa livraison standard comprise ; le fichier HD (téléchargé dans Mes commandes : voir plus bas) et le guide n'ont rien à livrer. Le panier affiche la
 livraison Colissimo dans le total, et le prix de l'express. Le mode choisi est gardé dans la commande
 (`delivery` : `domicile` ou `express`).
 
@@ -100,6 +100,22 @@ Page **Gestion des commandes** (`gestion-commandes.html`, menu du compte), pour 
 rôle « tableau », avec la double authentification : client, adresse, œuvres (fichier HD
 d'impression, fait sur place), statut et suivi, **Annuler et rembourser** jusqu'à l'expédition. Détail dans
 `docs/TABLEAU-DE-BORD.md`. Fonctions `commande-statut` et `commande-annuler` : réservées à l'équipe.
+
+## Le fichier HD acheté seul
+
+Un article **Fichier HD** n'a rien à imprimer ni à livrer : le client le télécharge dans **Mes commandes**
+(`commandes.html`), au format de son choix, **JPEG**, **PNG** ou **PDF** à l'échelle, à la taille achetée
+(avec la bordure blanche choisie), à 300 dpi dans la limite de la mémoire de l'appareil (un téléphone
+peut descendre sous 300 dpi : le message le dit et conseille un ordinateur). Le fichier est fait dans le
+navigateur du client : la page ouvre l'atelier dans un cadre invisible (`atelier/?mon-fichier-hd=<commande>
+&article=<n>&format=jpg|png|pdf&coulisse=1`), qui relit l'œuvre commandée du compte sans rien enregistrer
+sur l'appareil, et rend le fichier à la page.
+
+Au premier téléchargement, la fonction `order_hd_download` (voir `supabase/schema.sql`) le note
+(`orders.hd_downloaded_at`) : la commande ne s'annule plus en ligne (`commande-annuler` refuse au client ;
+l'équipe peut toujours), et une commande de fichiers HD seulement passe **livrée**. Le client peut
+retélécharger ensuite, dans n'importe quel format. Une commande de fichiers HD seulement n'a pas de frise
+de livraison dans Mes commandes ; l'e-mail de confirmation l'invite à télécharger le fichier.
 
 ## Commandes « Originaux » : le guide de découpe
 

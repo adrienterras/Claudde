@@ -636,6 +636,40 @@ revoke all on function public.order_log_hd(uuid, integer, integer) from public;
 revoke execute on function public.order_log_hd(uuid, integer, integer) from anon;
 grant execute on function public.order_log_hd(uuid, integer, integer) to authenticated;
 
+-- Fichier HD acheté seul (30 novembre 2026). Le client le télécharge depuis Mes commandes, au format de son
+-- choix (fait dans son navigateur, depuis l'œuvre commandée). Le premier téléchargement est noté ici : la
+-- commande ne s'annule plus en ligne (contenu numérique fourni : voir commande-annuler), et une commande
+-- qui n'a que des fichiers HD passe « livrée ». Le client seulement, pour sa commande payée.
+alter table public.orders add column if not exists hd_downloaded_at timestamptz;
+create or replace function public.order_hd_download(p_order uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  o public.orders;
+  v_only boolean;
+begin
+  select * into o from public.orders where id = p_order for update;
+  if o.id is null or o.user_id is distinct from auth.uid() then raise exception 'commande inconnue'; end if;
+  if o.status not in ('payee', 'en_preparation', 'expediee', 'livree') then raise exception 'commande non payée'; end if;
+  if not exists (select 1 from jsonb_array_elements(o.items) it where it ->> 'product' = 'hd') then raise exception 'pas de fichier HD dans cette commande'; end if;
+  if o.hd_downloaded_at is null then
+    v_only := not exists (select 1 from jsonb_array_elements(o.items) it where coalesce(it ->> 'product', '') <> 'hd');
+    update public.orders set hd_downloaded_at = now(), updated_at = now(),
+      status = case when v_only and o.status = 'payee' then 'livree' else o.status end
+      where id = p_order;
+    insert into public.order_log (order_id, actor_id, actor, action)
+      values (p_order, auth.uid(), 'le client', case when v_only and o.status = 'payee' then 'fichier HD téléchargé par le client : livrée' else 'fichier HD téléchargé par le client' end);
+  end if;
+  return (select jsonb_build_object('status', x.status, 'hd_downloaded_at', x.hd_downloaded_at) from public.orders x where x.id = p_order);
+end;
+$$;
+revoke all on function public.order_hd_download(uuid) from public;
+revoke execute on function public.order_hd_download(uuid) from anon;
+grant execute on function public.order_hd_download(uuid) to authenticated;
+
 -- Œuvre commandée figée (28 novembre 2026). Une fois payée, l'œuvre d'une commande ne change plus depuis
 -- le navigateur : ni son contenu (dessins, composition, réglages, vignette), ni ses fichiers ; seuls son nom
 -- et son lien de partage peuvent encore changer. Tant que la commande est en cours (payée, en préparation,

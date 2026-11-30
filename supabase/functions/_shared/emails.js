@@ -149,8 +149,18 @@ export function customerEmail(status, order, visuals, opts) {
   const first = String(nameOf(order) || '').split(' ')[0];
   const hello = first ? `Bonjour ${first},` : 'Bonjour,';
   const url = trackingUrl(order.carrier, order.tracking);
+  // le fichier HD acheté : il se télécharge dans Mes commandes, au format choisi ; une commande de fichiers
+  // HD seulement n'a rien à imprimer ni à livrer
+  const items = Array.isArray(order.items) ? order.items : [];
+  const hdOnly = items.length > 0 && items.every((it) => it && it.product === 'hd');
+  const hasHd = items.some((it) => it && it.product === 'hd');
+  const HD_LINE = 'Votre fichier HD est prêt : téléchargez-le depuis Mes commandes, au format de votre choix (JPEG, PNG ou PDF). Une fois le fichier téléchargé, la commande ne peut plus être annulée.';
   const C1 = {
-    payee: {
+    payee: hdOnly ? {
+      subject: `Commande ${order.ref} confirmée`, title: 'Merci pour votre commande !',
+      paras: ['Nous avons bien reçu votre paiement.', HD_LINE],
+      cta: [ordersLink(order), 'Télécharger mon fichier HD'],
+    } : {
       subject: `Commande ${order.ref} confirmée`, title: 'Merci pour votre commande !',
       paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', 'Un changement d’avis ? Vous pouvez annuler la commande depuis Mon compte, tant que nous ne l’avons pas mise en préparation.'],
       cta: [ordersLink(order), 'Suivre ma commande'],
@@ -177,20 +187,22 @@ export function customerEmail(status, order, visuals, opts) {
     },
   }[status];
   if (!C1) return null;
+  const hdMore = status === 'payee' && hasHd && !hdOnly;
   const body = [
-    stepsHtml(status),
+    hdOnly ? '' : stepsHtml(status),
     heroHtml(order, vis),
     para(esc(hello)),
     ...C1.paras.map((p) => para(esc(p))),
     `<tr><td style="padding:8px 0 24px;">${btn(C1.cta[0], C1.cta[1])}</td></tr>`,
+    hdMore ? para(`${esc(HD_LINE.replace('Mes commandes', '§'))}`.replace('§', `<a href="${esc(ordersLink(order))}" style="color:${C.ink};font-weight:700;">Mes commandes</a>`)) : '',
     status === 'payee' && guides ? para(esc(guideLine(order, guides))) : '',
     status === 'payee' ? para(invoice
       ? `Votre facture : <a href="${esc(invoice)}" style="color:${C.ink};font-weight:700;">la télécharger</a> (elle reste aussi disponible dans Mes commandes).`
       : `Votre facture est disponible dans <a href="${esc(ordersLink(order))}" style="color:${C.ink};font-weight:700;">Mes commandes</a>.`) : '',
     recapHtml(order, vis),
-    status !== 'annulee' ? addressHtml(order, 'Adresse de livraison') : '',
+    status !== 'annulee' && !hdOnly ? addressHtml(order, 'Adresse de livraison') : '',
   ].join('\n');
-  const extra = [url ? `Suivre le colis : ${url}` : null, guides ? guideLine(order, guides) : null, status === 'payee' ? (invoice ? `Votre facture : ${invoice}` : `Votre facture est disponible dans Mes commandes : ${ordersLink(order)}`) : null].filter(Boolean);
+  const extra = [url ? `Suivre le colis : ${url}` : null, guides ? guideLine(order, guides) : null, hdMore ? `${HD_LINE} ${ordersLink(order)}` : null, status === 'payee' ? (invoice ? `Votre facture : ${invoice}` : `Votre facture est disponible dans Mes commandes : ${ordersLink(order)}`) : null].filter(Boolean);
   return {
     subject: C1.subject,
     html: page({ preheader: C1.paras[0], title: C1.title, body, footnote: 'Vous recevez cet e-mail au sujet de votre commande sur ateliergribouille.art.' }),
