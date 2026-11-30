@@ -414,6 +414,7 @@
     "Choisissez un mot de passe différent de l’actuel.": "Choose a password different from the current one.",
     "Code incorrect ou expiré : saisissez le code affiché maintenant par votre application.": "Wrong or expired code: enter the code your app shows now.",
     "Compte créé : confirmez votre e-mail avec le lien envoyé à {0}, puis connectez-vous.": "Account created: confirm your email with the link sent to {0}, then sign in.",
+    "Votre compte est créé. Bienvenue à l’atelier !": "Your account is created. Welcome to the studio!",
     "Confirmez d’abord votre e-mail : un lien vous a été envoyé.": "Confirm your email first: a link was sent to you.",
     "Connectez-vous pour enregistrer vos exports.": "Sign in to store your exports.",
     "Connectez-vous pour garder votre œuvre dans votre compte.": "Sign in to keep your artwork in your account.",

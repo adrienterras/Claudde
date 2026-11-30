@@ -128,8 +128,9 @@ test('accueil : la pastille du compte, ronde, l’icône sans session, la photo 
 });
 
 // Se connecter ou créer un compte depuis les pages du site : la fenêtre s'ouvre sur la page même, on y
-// reste (faux service des comptes, vrai module de l'atelier, chargé au besoin).
-test('site : connexion et création de compte sans quitter la page ; menu du compte ; déconnexion', async ({ browser }) => {
+// reste ; un compte créé ramène à l'accueil (faux service des comptes, vrai module de l'atelier, chargé
+// au besoin).
+test('site : connexion sans quitter la page, création de compte puis accueil ; menu du compte ; déconnexion', async ({ browser }) => {
   const FAKE = require('fs').readFileSync(path.join(__dirname, 'fake-supabase.js'), 'utf8');
   const COLLAGE = path.join(__dirname, '..');
   for (const f of ['index.html', 'tarifs.html']) {
@@ -157,7 +158,7 @@ test('site : connexion et création de compte sans quitter la page ; menu du com
     await expect(modal).toBeVisible();
     await expect(modal.locator('h2')).toHaveText('Bienvenue à l’atelier');
     expect(page.url(), f).toBe(home);
-    // créer un compte : mot de passe trop faible refusé, puis accepté ; on reste sur la page, connecté
+    // créer un compte : mot de passe trop faible refusé, puis accepté ; retour à l'accueil, connecté
     await modal.locator('[data-mode="signup"]').click();
     await page.fill('#accm-name', 'Camille');
     await page.fill('#accm-email', 'camille@example.org');
@@ -173,8 +174,14 @@ test('site : connexion et création de compte sans quitter la page ; menu du com
     await expect(modal.locator('.status')).toContainText('Mot de passe trop faible');
     await page.fill('#accm-password', 'Rouge-Soleil-42');
     await page.locator('#accm-submit').click();
+    // le compte créé : retour à l'accueil, un bandeau le dit (une seule fois)
+    await expect(page).toHaveURL('http://accueil.test/');
+    await expect(page.locator('.acc-notice')).toContainText('Votre compte est créé');
+    await page.locator('.acc-notice button').click();
+    await expect(page.locator('.acc-notice')).toHaveCount(0);
+    await page.goto(home);
+    await expect(page.locator('.acc-notice')).toHaveCount(0);
     await expect(modal).toBeHidden();
-    expect(page.url(), f).toBe(home);
     const acc = page.locator('a.nav-account');
     await expect(acc).toHaveClass(/on/);
     await expect(acc.locator('.acc-avatar')).toHaveText('C');

@@ -155,8 +155,9 @@
     const { error } = await client.auth.signInWithPassword({ email, password, options: { captchaToken: await captchaToken() } });
     err(error);
   }
-  async function signUpEmail(email, password, name) {
-    const { data, error } = await client.auth.signUp({ email, password, options: { data: { name: name || '' }, emailRedirectTo: redirectTo(), captchaToken: await captchaToken() } });
+  // redirect : la page où mène le lien de confirmation (par défaut, celle où l'on s'inscrit)
+  async function signUpEmail(email, password, name, redirect) {
+    const { data, error } = await client.auth.signUp({ email, password, options: { data: { name: name || '' }, emailRedirectTo: redirect || redirectTo(), captchaToken: await captchaToken() } });
     err(error);
     // avec confirmation d'e-mail activée, la session n'existe pas encore
     return { needsConfirm: !(data && data.session) };

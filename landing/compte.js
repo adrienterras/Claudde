@@ -4,7 +4,9 @@
  * Toujours une pastille ronde, entourée : la photo du compte (ou son initiale) une fois connecté,
  * sinon l'icône de profil.
  * - Non connecté : la pastille ouvre, sur la page même, la fenêtre de connexion (Google, e-mail et mot
- *   de passe, création de compte, lien par e-mail, mot de passe oublié). On reste sur la page.
+ *   de passe, création de compte, lien par e-mail, mot de passe oublié). On reste sur la page, sauf à la
+ *   création d'un compte : retour à l'accueil, où un bandeau dit la suite (confirmer son e-mail) ; le
+ *   lien de confirmation mène aussi à l'accueil. (Dans l'atelier, on reste où l'on crée.)
  * - Connecté : la pastille ouvre un petit menu, « L'atelier », « Mon compte » (l'atelier, tiroir du compte ouvert en
  *   grand), « Mes commandes » (la page commandes.html du site), « Mon panier » et « Se déconnecter ».
  *
@@ -96,6 +98,10 @@
     .acc-modal .status:empty { display: none; }
     .acc-modal .legal { margin: 2px 0 0; font-size: .74rem; color: var(--muted); text-align: center; }
     #auth-captcha[hidden] { display: none; }
+    .acc-notice { position: fixed; z-index: 65; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); display: flex; align-items: flex-start; gap: 10px; padding: 14px 12px 14px 18px; background: var(--craie); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px -18px rgba(43, 42, 34, .45); font-family: var(--f-body); font-size: .95rem; line-height: 1.45; }
+    .acc-notice p { margin: 0; flex: 1; }
+    .acc-notice button { flex: none; width: 32px; height: 32px; margin: -4px 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+    .acc-notice button:hover { background: var(--surface-2); }
   `;
   const CART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.2l2.1 10.4a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.4"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg>';
   const GOOGLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.3-.2-1.9H12v3.7h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" stroke="none"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" stroke="none"/><path d="M6.4 13.9A6 6 0 0 1 6.1 12c0-.7.1-1.3.3-1.9V7.5H3.1A10 10 0 0 0 2 12c0 1.6.4 3.1 1.1 4.5l3.3-2.6z" fill="#FBBC05" stroke="none"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z" fill="#EA4335" stroke="none"/></svg>';
@@ -312,12 +318,15 @@
         busy(() => account().then((A) => {
           const r = A.checkPassword(pw, { email: em, name: nm });
           if (!r.ok) throw new Error(trFn`Mot de passe trop faible : ${r.problems.join(' ; ')}.`);
-          return A.signUpEmail(em, pw, nm);
+          return A.signUpEmail(em, pw, nm, `${location.origin}/`);
         }).then((r) => {
           if (window.Atelier && window.Atelier.track) window.Atelier.track('Inscription', { via: 'email' });
-          if (r && r.needsConfirm) { setMode('signin'); return trFn`Compte créé : confirmez votre e-mail avec le lien envoyé à ${em}, puis connectez-vous.`; }
-          closeModal();
-          return '';
+          const msg = r && r.needsConfirm ? trFn`Compte créé : confirmez votre e-mail avec le lien envoyé à ${em}, puis connectez-vous.` : t('Votre compte est créé. Bienvenue à l’atelier !');
+          if (r && r.needsConfirm) setMode('signin');
+          // retour à l'accueil, le message en bandeau (déjà sur l'accueil : la fenêtre se ferme)
+          try { sessionStorage.setItem(NOTICE_KEY, JSON.stringify({ text: msg, at: Date.now() })); } catch (e) { /* ignoré */ }
+          if (isHome()) { closeModal(); showNotice(); } else location.assign('/');
+          return msg;
         }), (m) => m);
       } else {
         busy(() => account().then((A) => A.signInEmail(em, pw)).then(() => closeModal()), '');
@@ -353,7 +362,33 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
+  // le bandeau de l'accueil après la création d'un compte (laissé par la fenêtre, une seule fois)
+  const NOTICE_KEY = 'atelier-gribouille:site-notice';
+  const isHome = () => /^\/(index\.html)?$/.test(location.pathname);
+  function showNotice() {
+    let n = null;
+    try { n = JSON.parse(sessionStorage.getItem(NOTICE_KEY) || 'null'); sessionStorage.removeItem(NOTICE_KEY); } catch (e) { /* ignoré */ }
+    if (!n || typeof n.text !== 'string' || !n.text || !(Date.now() - n.at < 10 * 60e3)) return;
+    addStyle();
+    const old = document.querySelector('.acc-notice');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.className = 'acc-notice';
+    box.setAttribute('role', 'status');
+    const p = document.createElement('p');
+    p.textContent = n.text;
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.setAttribute('aria-label', t('Fermer'));
+    x.textContent = '×';
+    x.onclick = () => box.remove();
+    box.append(p, x);
+    document.body.appendChild(box);
+  }
   render();
+  if (isHome()) {
+    if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', showNotice); else showNotice();
+  }
   // retour d'une connexion Google ou d'un lien reçu par e-mail : la session s'établit ici, sur la page
   // (après les autres scripts de la page : la configuration, atelier/config.js, est chargée ensuite)
   if (/[?&](code|error_description)=/.test(location.search) || /access_token=/.test(location.hash)) window.addEventListener('DOMContentLoaded', () => { account().catch(() => {}); });

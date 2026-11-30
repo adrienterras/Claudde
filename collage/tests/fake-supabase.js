@@ -4,7 +4,12 @@
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   const db = { users: load('fake.users', {}), rows: load('fake.rows', []), files: load('fake.files', {}), session: load('fake.session', null), usage: load('fake.usage', []) };
-  const persist = () => { save('fake.users', db.users); save('fake.rows', db.rows); save('fake.files', db.files); save('fake.session', db.session); save('fake.usage', db.usage); };
+  // (la session aussi sous la clé du vrai client, « sb-<projet>-auth-token » : les pages du site y lisent
+  // qui est connecté, sans charger le service)
+  const persist = () => {
+    save('fake.users', db.users); save('fake.rows', db.rows); save('fake.files', db.files); save('fake.session', db.session); save('fake.usage', db.usage);
+    if (db.session) save('sb-fake-auth-token', { user: db.session.user, access_token: 'fake' }); else localStorage.removeItem('sb-fake-auth-token');
+  };
   const listeners = [];
   const emit = (ev) => { listeners.forEach((fn) => fn(ev, db.session)); };
   // (aal : niveau d'authentification du jeton ; aal2 après le code de la double authentification)
