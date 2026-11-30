@@ -386,6 +386,17 @@ small { color: var(--muted); font-weight: 400; font-family: var(--f-body); font-
 .btn-primary:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
 .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 22px -10px rgba(0, 0, 0, .5); }
 .btn:disabled { opacity: .55; cursor: default; }
+/* un bouton qui fait patienter (btnBusy) : une petite barre animée en bas, le texte gardé lisible */
+.is-busy { position: relative; overflow: hidden; cursor: progress !important; }
+.is-busy:disabled { opacity: 1; }
+.is-busy::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: 7px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, currentColor, transparent) no-repeat; background-size: 45% 100%; opacity: .6; animation: btn-busy 1.2s ease-in-out infinite; pointer-events: none; }
+@keyframes btn-busy { from { background-position: -90% 0; } to { background-position: 190% 0; } }
+/* (le déclencheur de l'appareil photo, rond : un anneau qui tourne autour) */
+.camera-shutter.is-busy { overflow: visible; }
+.camera-shutter.is-busy::after { left: -8px; top: -8px; right: -8px; bottom: -8px; width: auto; height: auto; border-radius: 50%; background: none; border: 3px solid transparent; border-top-color: var(--ink); opacity: .7; animation: busy-spin .9s linear infinite; }
+.loading-line { animation: empty-pulse 1.4s ease-in-out infinite; }
+.saved.is-removing { opacity: .5; transition: opacity .2s; }
+@media (prefers-reduced-motion: reduce) { .is-busy::after, .loading-line { animation-duration: 3s; } }
 button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 button.link { border: 0; padding: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font-size: inherit; }

@@ -98,6 +98,11 @@
     .acc-modal .status:empty { display: none; }
     .acc-modal .legal { margin: 2px 0 0; font-size: .74rem; color: var(--muted); text-align: center; }
     #auth-captcha[hidden] { display: none; }
+    .is-busy { position: relative; overflow: hidden; cursor: progress !important; }
+    .is-busy:disabled { opacity: 1; }
+    .is-busy::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: 7px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, currentColor, transparent) no-repeat; background-size: 45% 100%; opacity: .6; animation: btn-busy 1.2s ease-in-out infinite; pointer-events: none; }
+    @keyframes btn-busy { from { background-position: -90% 0; } to { background-position: 190% 0; } }
+    @media (prefers-reduced-motion: reduce) { .is-busy::after { animation-duration: 3s; } }
     .acc-notice .card { width: min(380px, 100%); padding: 34px 26px 24px; text-align: center; justify-items: center; gap: 14px; }
     .acc-notice .ico { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
     .acc-notice .ico svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -149,6 +154,28 @@
       loading.catch(() => { loading = null; });
     }
     return loading;
+  }
+
+  // Un bouton qui fait patienter : bloqué (pas de double clic), une petite barre animée en bas, et,
+  // si donné, un texte qui dit ce qui se passe ; la fonction rendue le remet comme avant. (Les pages de
+  // l'équipe s'en servent aussi : SiteAccount.busy.)
+  function btnBusy(btn, label) {
+    if (!btn) return () => {};
+    addStyle();
+    const html = btn.innerHTML, minW = btn.style.minWidth;
+    if (label) { btn.style.minWidth = `${btn.offsetWidth}px`; btn.textContent = label; }
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    btn.setAttribute('aria-busy', 'true');
+    let over = false;
+    return () => {
+      if (over) return;
+      over = true;
+      btn.disabled = false;
+      btn.classList.remove('is-busy');
+      btn.removeAttribute('aria-busy');
+      if (label) { btn.innerHTML = html; btn.style.minWidth = minW; }
+    };
   }
 
   // ---------- La pastille et son menu ----------
@@ -232,9 +259,9 @@
     pop.appendChild(cart);
     const out = el('button', { type: 'button', role: 'menuitem', text: t('Se déconnecter') });
     out.addEventListener('click', () => {
-      out.disabled = true;
+      const idle = btnBusy(out, t('Déconnexion…'));
       account().then((A) => A.signOut()).then(() => { user = null; render(); closePop(); })
-        .catch((e) => { out.disabled = false; out.textContent = (e && e.message) || t('Se déconnecter'); });
+        .catch((e) => { idle(); out.textContent = (e && e.message) || t('Se déconnecter'); });
     });
     pop.appendChild(out);
     pop.querySelectorAll('a').forEach((x) => x.addEventListener('click', closePop));
@@ -298,21 +325,22 @@
     };
     setMode('signin');
     // une demande à la fois ; le message dit où l'on en est
-    const busy = (fn, okMsg) => {
+    const busy = (fn, okMsg, hit) => {
       const btns = card.querySelectorAll('button');
+      const idle = btnBusy(hit || null);
       btns.forEach((b) => { b.disabled = true; });
       say(t('Un instant…'));
       return Promise.resolve().then(fn)
         .then((r) => { if (okMsg !== null) say(typeof okMsg === 'function' ? okMsg(r) : okMsg || ''); return r; })
         .catch((e) => { say((e && e.message) || String(e), true); })
-        .finally(() => { btns.forEach((b) => { b.disabled = false; }); });
+        .finally(() => { idle(); btns.forEach((b) => { b.disabled = false; }); });
     };
     const email = () => form.querySelector('#accm-email').value.trim();
     close.onclick = closeModal;
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal && !modal.hidden) closeModal(); });
     tabs.querySelectorAll('button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
-    google.onclick = () => busy(() => account().then((A) => A.signInWith('google')), null);
+    google.onclick = () => busy(() => account().then((A) => A.signInWith('google')), null, google);
     form.onsubmit = (e) => {
       e.preventDefault();
       const em = email(), pw = form.querySelector('#accm-password').value, nm = form.querySelector('#accm-name').value.trim();
@@ -331,9 +359,9 @@
           try { sessionStorage.setItem(NOTICE_KEY, JSON.stringify({ confirm, email: em, at: Date.now() })); } catch (e) { /* ignoré */ }
           if (isHome()) { closeModal(); showNotice(); } else location.assign('/');
           return msg;
-        }), (m) => m);
+        }), (m) => m, submit);
       } else {
-        busy(() => account().then((A) => A.signInEmail(em, pw)).then(() => closeModal()), '');
+        busy(() => account().then((A) => A.signInEmail(em, pw)).then(() => closeModal()), '', submit);
       }
     };
     forgot.onclick = () => {
@@ -421,5 +449,5 @@
     else window.addEventListener('load', () => setTimeout(check, 300));
   }
   // (account : le module des comptes de l'atelier, chargé au besoin — la page Mes commandes s'en sert)
-  window.SiteAccount = { open: openModal, account, render: () => { user = storedUser(); render(); } };
+  window.SiteAccount = { open: openModal, account, busy: btnBusy, render: () => { user = storedUser(); render(); } };
 })();

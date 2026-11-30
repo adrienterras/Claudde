@@ -19,6 +19,25 @@
     return Math.round(Math.max(SOURCE_MIN, Math.min(SOURCE_CAP, long)));
   }
   const $ = (id) => document.getElementById(id);
+  // Un bouton qui fait patienter : bloqué (pas de double clic), une petite barre animée en bas, et,
+  // si donné, un texte qui dit ce qui se passe ; la fonction rendue le remet comme avant.
+  function btnBusy(btn, label) {
+    if (!btn) return () => {};
+    const html = btn.innerHTML, minW = btn.style.minWidth;
+    if (label) { btn.style.minWidth = `${btn.offsetWidth}px`; btn.textContent = label; }
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    btn.setAttribute('aria-busy', 'true');
+    let over = false;
+    return () => {
+      if (over) return;
+      over = true;
+      btn.disabled = false;
+      btn.classList.remove('is-busy');
+      btn.removeAttribute('aria-busy');
+      if (label) { btn.innerHTML = html; btn.style.minWidth = minW; }
+    };
+  }
   // (définis ici, avant tout : loadCutPrefs les appelle au chargement, bien avant la zone « réglages »)
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   let showAccount = () => {}; // ouvre Mon compte (défini avec les comptes, plus bas)
@@ -4959,7 +4978,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     if (document.body.classList.contains('no-export')) return; // (réservé à l'équipe : voir syncTeamTools)
     if (!state.comp) return;
     const btn = $('export-free');
-    btn.disabled = true;
+    const idle = btnBusy(btn, tr('Préparation de l’aperçu…'));
     try {
       const s = 1200 / Math.max(state.comp.W, state.comp.H);
       const c = Extract.makeCanvas(state.comp.W * s, state.comp.H * s);
@@ -4984,7 +5003,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     } catch (e) {
       console.error(e);
       notice(tr('L’aperçu n’a pas pu être produit sur cet appareil.'));
-    } finally { btn.disabled = false; }
+    } finally { idle(); }
   }
 
   // Tableau imprimé : le fichier exporté peut porter la bordure blanche de 3 cm (le même choix, mémorisé,
@@ -5906,8 +5925,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
   // depuis la fenêtre de mise en scène (ordinateur), commander l'œuvre affichée
   // Télécharger la mise en scène en JPEG, en 2000 px de large (la pièce et le réglage affichés)
   $('scene-save').addEventListener('click', async () => {
-    const btn = $('scene-save');
-    btn.disabled = true;
+    const idle = btnBusy($('scene-save'), tr('Préparation de l’image…'));
     try {
       const c = Extract.makeCanvas(2000, 1500);
       if (!drawRoomScene({ canvas: c, width: 2000 })) throw new Error('mise en scène indisponible');
@@ -5918,7 +5936,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     } catch (e) {
       console.error(e);
       notice(tr('La mise en scène n’a pas pu être produite sur cet appareil.'));
-    } finally { btn.disabled = false; }
+    } finally { idle(); }
   });
   $('scene-order').addEventListener('click', () => { closeModal($('scene-modal')); orderNow(true); });
   $('scene-room').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
@@ -6757,12 +6775,17 @@ Réponds uniquement avec ce JSON :
   // Dessins d'exemple fournis avec la page ou trouvés à côté de l'app : importés sur demande.
   async function loadSamples(m) {
     window.Atelier.track('Exemple');
+    // la fenêtre d'attente dès le téléchargement des images (le détourage la reprend ensuite)
+    busyOn(tr('Chargement des dessins d’exemple…'));
     try {
       setProgress(0, 1, tr('Chargement des dessins d’exemple…'));
+      let got = 0;
       const files = await Promise.all(m.pages.map(async (p) => {
         const r = await fetch(m.base + p.file);
         if (!r.ok) throw new Error(p.file);
-        return new File([await r.blob()], p.name, { type: 'image/jpeg' });
+        const f = new File([await r.blob()], p.name, { type: 'image/jpeg' });
+        busyStep(tr`Téléchargement : ${++got} / ${m.pages.length}`, got, m.pages.length);
+        return f;
       }));
       const sizes = {};
       m.pages.forEach((p) => { if (p.sizeCm) sizes[p.name] = p.sizeCm; });
@@ -6782,7 +6805,7 @@ Réponds uniquement avec ce JSON :
       console.error(e);
       setProgress(1, 1);
       notice(tr('Les dessins d’exemple n’ont pas pu être chargés. Importez vos scans ci-dessus.'));
-    }
+    } finally { busyOff(); }
   }
 
   // ---------- Compositions sauvegardées (IndexedDB, dans ce navigateur) ----------
@@ -8068,8 +8091,8 @@ Réponds uniquement avec ce JSON :
       const more = $('admin-more');
       more.hidden = page.length < (A.adminPage || 60);
       more.onclick = async () => {
-        more.disabled = true;
-        try { const next = await timed(A.adminList(all.length)); if (run === adminRun) show(next); } catch (e) { failed(e); } finally { more.disabled = false; }
+        const idle = btnBusy(more, tr('Chargement…'));
+        try { const next = await timed(A.adminList(all.length)); if (run === adminRun) show(next); } catch (e) { failed(e); } finally { idle(); }
       };
     };
     show(rows);
@@ -8122,11 +8145,13 @@ Réponds uniquement avec ce JSON :
         $('admin-mfa-text').textContent = tr('Scannez ce code avec l’application, puis saisissez le code à 6 chiffres qu’elle affiche.');
       };
       start.onclick = async () => {
-        start.disabled = true;
+        const idle = btnBusy(start, tr('Préparation du code à scanner…'));
         try {
-          show(await A.mfaEnroll());
+          const r = await A.mfaEnroll();
+          idle();
+          show(r);
           code.focus();
-        } catch (e) { adminStatus(tr`Activation impossible : ${e.message}`); } finally { start.disabled = false; }
+        } catch (e) { idle(); adminStatus(tr`Activation impossible : ${e.message}`); }
       };
       // de retour de l'application d'authentification : le même code à scanner, pas un nouveau
       if (A.mfaPending) A.mfaPending().then((r) => { if (r && !mfa.hidden && !start.hidden) show(r); }, () => {});
@@ -8136,14 +8161,13 @@ Réponds uniquement avec ce JSON :
     }
     form.onsubmit = async (e) => {
       e.preventDefault();
-      const btn = form.querySelector('button');
-      btn.disabled = true;
+      const idle = btnBusy(form.querySelector('button'), tr('Vérification…'));
       adminStatus('');
       try {
         await A.mfaVerify(code.value, factorId);
         mfa.hidden = true;
         renderAdmin();
-      } catch (err) { adminStatus(err.message); } finally { btn.disabled = false; }
+      } catch (err) { adminStatus(err.message); } finally { idle(); }
     };
   }
   // l'œuvre d'un autre compte, rouverte en copie : elle ne rejoint Mes œuvres (le compte de
@@ -8166,7 +8190,9 @@ Réponds uniquement avec ce JSON :
     if (!box || !(A && A.enabled && A.user())) { if (box) box.hidden = true; return; }
     box.hidden = false;
     let rows = [];
-    try { rows = await A.exports.list(); } catch (e) { console.error(e); exportsStatus(`Exports indisponibles : ${e.message}`); return; }
+    // (la première lecture : « Chargement… » ; ensuite, la liste reste affichée pendant la relecture)
+    if (!list.childElementCount) list.innerHTML = `<p class="hint loading-line">${esc(tr('Chargement de vos exports…'))}</p>`;
+    try { rows = await A.exports.list(); } catch (e) { console.error(e); list.innerHTML = ''; exportsStatus(`Exports indisponibles : ${e.message}`); return; }
     $('exports-count').textContent = rows.length ? `(${rows.length})` : '';
     list.innerHTML = '';
     if (!rows.length) { list.innerHTML = tr('<p class="hint">Aucun export pour l’instant : téléchargez une œuvre, elle apparaîtra ici.</p>'); return; }
@@ -8188,6 +8214,8 @@ Réponds uniquement avec ce JSON :
       del.onclick = async (e) => {
         e.stopPropagation();
         if (!del.classList.contains('confirm')) { del.classList.add('confirm'); del.innerHTML = tr('Supprimer ?'); setTimeout(() => { del.classList.remove('confirm'); del.innerHTML = '<svg class="ico"><use href="#i-trash"/></svg>'; }, 4000); return; }
+        btnBusy(del);
+        el.classList.add('is-removing');
         try { await A.exports.del(r.id, r.path); } catch (err) { console.error(err); exportsStatus(`Suppression impossible : ${err.message}`); }
         renderExports();
       };
@@ -8508,9 +8536,20 @@ Réponds uniquement avec ce JSON :
     sec.querySelectorAll('.pw-eye').forEach((b) => {
       b.onclick = () => { const inp = $(b.dataset.for); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.querySelector('use').setAttribute('href', show ? '#i-eye-off' : '#i-eye'); b.setAttribute('aria-label', show ? tr('Masquer le mot de passe') : tr('Afficher le mot de passe')); };
     });
+    // une demande à la fois : les boutons de la partie Compte sont bloqués, celui qu'on vient de toucher
+    // porte la barre animée
+    let authBusy = false;
     const busy = async (fn, okMsg) => {
+      if (authBusy) return;
+      authBusy = true;
+      const act = document.activeElement;
+      const btns = [...sec.querySelectorAll('button')].filter((b) => !b.disabled && !b.classList.contains('pw-eye'));
+      const hit = act && act.tagName === 'BUTTON' && btns.includes(act) ? act : null;
+      const idle = btnBusy(hit);
+      btns.forEach((b) => { b.disabled = true; });
       try { status(tr('Un instant…')); await fn(); if (okMsg !== null) status(okMsg || ''); }
       catch (e) { console.error(e); status(e.message || 'Une erreur est survenue.', true); }
+      finally { idle(); btns.forEach((b) => { b.disabled = false; }); authBusy = false; }
     };
     // La connexion Google quitte la page : l'œuvre en cours est mise en brouillon juste avant, et
     // reprise d'elle-même au retour (voir resumeDraft), avec l'action demandée rappelée.
@@ -9268,7 +9307,7 @@ Réponds uniquement avec ce JSON :
   async function addPendingToCart() {
     if (!pending) return;
     const btn = $('cart-add-ok');
-    btn.disabled = true;
+    const idle = btnBusy(btn, tr('Ajout au panier…'));
     try {
       const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       // la composition est figée telle qu'elle est maintenant (images partagées, écrites une fois)
@@ -9326,7 +9365,7 @@ Réponds uniquement avec ce JSON :
       openCart(tr`« ${it.title} » est dans votre panier.`);
       // (l'article est au panier : le bouton se libère tout de suite, l'envoi dans le compte continue
       // derrière, son avancement dans le panier)
-      btn.disabled = false;
+      idle();
       // connecté : l'article part dans le compte (même panier sur tous les appareils) — une fois le panier
       // ouvert et affiché : la préparation occupe l'appareil, et sur iPhone l'ouverture restait figée à
       // mi-chemin (panier flou et grisé) jusqu'à la fin de la préparation
@@ -9334,7 +9373,7 @@ Réponds uniquement avec ce JSON :
     } catch (e) {
       console.error(e);
       notice(tr`Impossible d’ajouter au panier : ${(e && e.message) || tr('espace de stockage insuffisant ?')}`);
-    } finally { btn.disabled = false; }
+    } finally { idle(); }
   }
 
   // le message du panier, et sa barre de progression au-dessus de « Commander » : progress de 0 à 1 (elle
@@ -9618,11 +9657,15 @@ Réponds uniquement avec ce JSON :
     rev.classList.remove('confirm'); rev.textContent = tr('Désactiver le lien');
     rev.onclick = async () => {
       if (!rev.classList.contains('confirm')) { rev.classList.add('confirm'); rev.textContent = tr('Désactiver le lien ? Il ne mènera plus à rien'); return; }
+      const idle = btnBusy(rev, tr('Désactivation du lien…'));
       try {
         await window.Account.share.revoke(e.workId);
+        idle();
+        rev.textContent = tr('Lien désactivé');
+        rev.disabled = true;
         box.querySelector('.share-link').hidden = true;
         shareSay(box, tr('Lien désactivé. Les copies déjà reçues restent à leurs destinataires.'));
-      } catch (err) { shareSay(box, tr`Le lien n’a pas pu être désactivé : ${(err && err.message) || err}`, true); }
+      } catch (err) { idle(); shareSay(box, tr`Le lien n’a pas pu être désactivé : ${(err && err.message) || err}`, true); }
     };
   }
   // l'arrivée par un lien de partage : l'œuvre (nom, vignette, qui la partage), puis « Recevoir l'œuvre »

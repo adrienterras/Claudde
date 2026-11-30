@@ -416,6 +416,7 @@
     if (!S || S.busy || S.blocked) return;
     S.busy = true;
     $('camera-shoot').disabled = true;
+    $('camera-shoot').classList.add('is-busy'); // (l'anneau qui tourne : la photo se prépare)
     try {
       const grabbed = await grab();
       if (!S) { release(grabbed); return; }
@@ -451,6 +452,7 @@
       console.error(e);
       if (S && S.onError) S.onError(tr('La photo n’a pas pu être prise. Réessayez, ou importez-la depuis la galerie.'));
     } finally {
+      $('camera-shoot').classList.remove('is-busy');
       if (S) { S.busy = false; $('camera-shoot').disabled = !!S.blocked; }
     }
   }

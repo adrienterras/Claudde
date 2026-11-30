@@ -415,6 +415,7 @@
     "Code incorrect ou expiré : saisissez le code affiché maintenant par votre application.": "Wrong or expired code: enter the code your app shows now.",
     "Compte créé : confirmez votre e-mail avec le lien envoyé à {0}, puis connectez-vous.": "Account created: confirm your email with the link sent to {0}, then sign in.",
     "Votre compte est créé": "Your account is created",
+    "Déconnexion…": "Signing out…",
     "Bienvenue à l’atelier !": "Welcome to the studio!",
     "Pour l’activer, ouvrez le lien que nous venons d’envoyer à {0}, puis connectez-vous.": "To activate it, open the link we just sent to {0}, then sign in.",
     "Votre compte est créé : vos œuvres vous suivent sur tous vos appareils.": "Your account is created: your works follow you on all your devices.",

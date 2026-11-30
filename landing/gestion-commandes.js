@@ -200,28 +200,28 @@ function openDetail(ref) {
   // télécharger un fichier HD (lien signé, valable 10 minutes)
   body.querySelectorAll('[data-hd]').forEach((b) => b.addEventListener('click', async () => {
     if (!actions || !actions.hdUrl) return;
-    b.disabled = true;
+    const idle = busyBtn(b, 'Préparation du lien…');
     try {
       const i = Number(b.dataset.hd);
       const url = await actions.hdUrl(o.id, i, `${o.ref}-${i + 1}.pdf`);
       const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
-    } catch (err) { console.error(err); done(`Fichier HD indisponible : ${(err && err.message) || ''}`, true); } finally { b.disabled = false; }
+    } catch (err) { console.error(err); done(`Fichier HD indisponible : ${(err && err.message) || ''}`, true); } finally { idle(); }
   }));
   body.querySelectorAll('[data-make]').forEach((b) => b.addEventListener('click', () => startHD(o, Number(b.dataset.make))));
   // le guide de découpe : le télécharger (lien signé de 10 minutes), le renvoyer au client par e-mail
   body.querySelectorAll('[data-guide]').forEach((b) => b.addEventListener('click', async () => {
     if (!actions || !actions.guideUrl) return;
-    b.disabled = true;
+    const idle = busyBtn(b, 'Préparation du lien…');
     try {
       const i = Number(b.dataset.guide);
       const url = await actions.guideUrl(o.id, i, `guide-de-creation-${o.ref}.pdf`);
       const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
-    } catch (err) { console.error(err); done(`Guide indisponible : ${(err && err.message) || ''}`, true); } finally { b.disabled = false; }
+    } catch (err) { console.error(err); done(`Guide indisponible : ${(err && err.message) || ''}`, true); } finally { idle(); }
   }));
   body.querySelectorAll('[data-guide-send]').forEach((resend) => resend.addEventListener('click', async () => {
     if (!actions || !actions.guideResend) return;
-    resend.disabled = true;
-    try { await actions.guideResend(o.id); done(`${o.ref} : guide de découpe renvoyé au client.`); } catch (err) { console.error(err); done(`Guide non renvoyé : ${(err && err.message) || ''}`, true); } finally { resend.disabled = false; }
+    const idle = busyBtn(resend, 'Envoi au client…');
+    try { await actions.guideResend(o.id); done(`${o.ref} : guide de découpe renvoyé au client.`); } catch (err) { console.error(err); done(`Guide non renvoyé : ${(err && err.message) || ''}`, true); } finally { idle(); }
   }));
   // copier l'adresse (étiquette du colis)
   const copy = body.querySelector('[data-copy]');
@@ -234,14 +234,14 @@ function openDetail(ref) {
   if (form) form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!actions) return;
-    const btn = form.querySelector('[type="submit"]');
-    btn.disabled = true;
+    // (le serveur enregistre, puis prévient le client par e-mail)
+    const idle = busyBtn(form.querySelector('[type="submit"]'), 'Enregistrement et e-mail au client…');
     try {
       const patch = { status: next[0] };
       if (form.tracking) { patch.carrier = form.carrier.value; patch.tracking = form.tracking.value.replace(/\s+/g, '').toUpperCase(); }
       const r = await actions.set(o.id, patch);
       done(`${o.ref} : ${STATUS[next[0]].toLowerCase()}${r && r.mailed ? ', le client est prévenu par e-mail' : ''}.`);
-    } catch (err) { console.error(err); done(`${o.ref} non enregistrée : ${(err && err.message) || ''}`, true); } finally { btn.disabled = false; }
+    } catch (err) { console.error(err); done(`${o.ref} non enregistrée : ${(err && err.message) || ''}`, true); } finally { idle(); }
   });
   const cancel = body.querySelector('[data-cancel]');
   if (cancel) cancel.addEventListener('click', async () => {
@@ -252,13 +252,15 @@ function openDetail(ref) {
       return;
     }
     if (!actions) return;
-    cancel.disabled = true;
-    try { await actions.cancel(o.id); done(`${o.ref} : annulée et remboursée.`); } catch (err) { console.error(err); done(`Annulation impossible : ${(err && err.message) || ''}`, true); } finally { cancel.disabled = false; }
+    const idle = busyBtn(cancel, 'Remboursement et annulation en cours…');
+    try { await actions.cancel(o.id); done(`${o.ref} : annulée et remboursée.`); } catch (err) { console.error(err); done(`Annulation impossible : ${(err && err.message) || ''}`, true); } finally { idle(); }
   });
   $('gc-detail').hidden = false;
   document.body.style.overflow = 'hidden';
 }
 let onDone = null;
+// un bouton qui fait patienter (barre animée, texte de ce qui se passe) : voir compte.js
+const busyBtn = (b, label) => (window.SiteAccount && window.SiteAccount.busy ? window.SiteAccount.busy(b, label) : ((b.disabled = true), () => { b.disabled = false; }));
 function done(text, err) { if (onDone) onDone(text, err); }
 
 // l'historique : qui a fait quoi, et quand (écrit par le serveur ; la plus récente action en haut)
