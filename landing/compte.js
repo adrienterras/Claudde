@@ -349,15 +349,17 @@
         busy(() => account().then((A) => {
           const r = A.checkPassword(pw, { email: em, name: nm });
           if (!r.ok) throw new Error(trFn`Mot de passe trop faible : ${r.problems.join(' ; ')}.`);
-          return A.signUpEmail(em, pw, nm, `${location.origin}/`);
+          // (le lien de confirmation ramène sur Mes commandes si l'inscription s'y est faite)
+          return A.signUpEmail(em, pw, nm, isOrders() ? `${location.origin}/commandes.html` : `${location.origin}/`);
         }).then((r) => {
           if (window.Atelier && window.Atelier.track) window.Atelier.track('Inscription', { via: 'email' });
           const confirm = !!(r && r.needsConfirm);
           const msg = confirm ? trFn`Compte créé : confirmez votre e-mail avec le lien envoyé à ${em}, puis connectez-vous.` : '';
           if (confirm) setMode('signin');
-          // retour à l'accueil, où une fenêtre dit la suite (déjà sur l'accueil : elle remplace celle-ci)
+          // retour à l'accueil, où une fenêtre dit la suite (déjà sur l'accueil, ou sur Mes commandes : elle
+          // remplace celle-ci, sur place)
           try { sessionStorage.setItem(NOTICE_KEY, JSON.stringify({ confirm, email: em, at: Date.now() })); } catch (e) { /* ignoré */ }
-          if (isHome()) { closeModal(); showNotice(); } else location.assign('/');
+          if (isHome() || isOrders()) { closeModal(); showNotice(); } else location.assign('/');
           return msg;
         }), (m) => m, submit);
       } else {
@@ -397,6 +399,7 @@
   // le bandeau de l'accueil après la création d'un compte (laissé par la fenêtre, une seule fois)
   const NOTICE_KEY = 'atelier-gribouille:site-notice';
   const isHome = () => /^\/(index\.html)?$/.test(location.pathname);
+  const isOrders = () => /\/commandes\.html$/.test(location.pathname);
   const MAIL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></svg>';
   const HELLO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
   function showNotice() {

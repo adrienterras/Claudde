@@ -9146,6 +9146,48 @@ Réponds uniquement avec ce JSON :
     }));
     dialogs.forEach((d) => watch.observe(d, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }));
   })();
+  // Le retour arrière (téléphone, navigateur) ferme la fenêtre ouverte au lieu de quitter l'atelier : chaque
+  // fenêtre qui a un bouton de fermeture ajoute une entrée à l'historique en s'ouvrant ; fermée autrement
+  // (bouton, Échap, fond), elle retire son entrée (le retour arrière qui en résulte est ignoré)
+  (function dialogHistory() {
+    const H = window.history; // (« history » est ici l'historique des retouches : annuler, refaire)
+    const dialogs = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter((d) => d.querySelector('[data-close]'));
+    const shown = (el) => !el.hidden && getComputedStyle(el).display !== 'none';
+    const stack = [];
+    let ignore = 0, popping = null;
+    // (une fenêtre qui en remplace une autre au même moment, le panier après l'ajout au panier : l'entrée
+    // de la première sert à la seconde ; un retour arrière suivi d'un ajout se croiseraient)
+    const watch = new MutationObserver((muts) => {
+      let closed = 0;
+      const opened = [];
+      [...new Set(muts.map((m) => m.target))].forEach((d) => {
+        const i = stack.indexOf(d);
+        if (shown(d) && i < 0) opened.push(d);
+        else if (!shown(d) && i >= 0) {
+          stack.splice(i, 1);
+          if (popping === d) popping = null; else closed++;
+        }
+      });
+      opened.forEach((d) => {
+        stack.push(d);
+        const st = Object.assign({}, H.state, { atelierDialog: d.id || true });
+        try { if (closed > 0) { closed--; H.replaceState(st, ''); } else H.pushState(st, ''); } catch (e) { stack.pop(); }
+      });
+      for (; closed > 0; closed--) { ignore++; H.back(); }
+    });
+    dialogs.forEach((d) => watch.observe(d, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }));
+    window.addEventListener('popstate', () => {
+      if (ignore > 0) { ignore--; return; }
+      const d = stack.filter(shown).pop();
+      if (!d) return;
+      // (fermée comme par son bouton : ce qui doit se faire à la fermeture se fait)
+      popping = d;
+      const b = d.querySelector('[data-close]');
+      if (b) b.click(); else d.hidden = true;
+      // (la fenêtre a refusé de se fermer : son entrée revient, pour que l'historique reste juste)
+      if (shown(d)) { popping = null; try { H.pushState(Object.assign({}, H.state, { atelierDialog: d.id || true }), ''); } catch (e) { /* ignoré */ } }
+    });
+  })();
   const openModal = (el) => { el.hidden = false; const f = el.querySelector('button:not([hidden]), input'); if (f) f.focus({ preventScroll: true }); };
   const closeModal = (el) => { el.hidden = true; };
   ['cart-add', 'cart', 'shortcuts', 'camera-advice', 'del-drawing', 'share-modal', 'share-receive'].forEach((id) => { // (le conseil photo se ferme aussi sans ouvrir l'appareil)
@@ -9542,6 +9584,8 @@ Réponds uniquement avec ce JSON :
       : online
         ? tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement). Paiement sécurisé par Stripe.') + (express ? ` ${tr`Livraison express en 24 h (Chronopost) possible à la page de paiement : ${euros(express)} au lieu de ${euros(home)}.`}` : '')
         : tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement).');
+    // (paiement en ligne : le bouton mène à la page de paiement Stripe ; sinon, à la commande par e-mail)
+    $('cart-order').querySelector('span').textContent = online ? tr('Passer au paiement') : tr('Commander');
     $('cart-consent-field').hidden = !items.length || !!mailOrder;
     $('cart-order').hidden = !items.length || !!mailOrder;
   }

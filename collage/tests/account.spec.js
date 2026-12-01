@@ -890,6 +890,8 @@ test.describe('Comptes utilisateurs', () => {
     const box = d.locator('.od-hd');
     await expect(box).toContainText('prend plus de temps que prévu', { timeout: 30000 });
     await expect(box.locator('.od-hd-btn')).toHaveText(['JPEG', 'PNG', 'PDF']); // (ou le faire sur cet appareil)
+    // (la pastille de la liste : l'état du fichier, pas « Payée »)
+    await expect(page.locator('#o-list .o-pill')).toHaveText('En préparation');
     await box.locator('.od-hd-again').click();
     await expect(box).toContainText('en préparation', { timeout: 15000 });
     await expect(box.locator('.od-hd-bar.wait')).toBeVisible();
@@ -919,8 +921,10 @@ test.describe('Comptes utilisateurs', () => {
       await page.evaluate(([p, b]) => window.__fake.hdPut(p, b), [`${order.id}/0.${m.format}`, bytes.subarray(0, 4096).toString('base64')]);
     }
     expect(await works()).toBe(worksBefore); // (rien d'enregistré par l'imprimerie)
-    // prêts : Mes commandes les voit ; un lien par format
+    // prêts (le serveur le note : fonction fichier-hd, action « pret ») : Mes commandes les voit ; un lien par format
+    await setOrder({ hd_ready_at: new Date().toISOString() });
     await page.goto(`commandes.html#${order.ref}`);
+    await expect(page.locator('#o-list .o-pill')).toHaveText('Prêt à télécharger');
     await expect(box.locator('.od-hd-btn')).toHaveText(['JPEG', 'PNG', 'PDF'], { timeout: 30000 });
     await expect(box).toContainText('300 dpi');
     await expect(box.locator('.od-hd-bar')).toHaveCount(0);
@@ -933,6 +937,8 @@ test.describe('Comptes utilisateurs', () => {
     const after = await page.evaluate((id) => window.__fake.db.rows.find((r) => r.id === id), order.id);
     expect(after.status).toBe('livree');
     await expect(d.locator('.od-cancel')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('#o-list .o-pill')).toHaveText('Téléchargé', { timeout: 30000 });
     // (le client voit ses trois fichiers par le serveur, jamais directement dans le stockage : aucun fichier
     // ne sort sans que le téléchargement soit noté)
     expect(await page.evaluate(async (id) => ((await window.Account.orders.hdFiles(id))[0] || []).slice().sort(), order.id)).toEqual(['jpg', 'pdf', 'png']);

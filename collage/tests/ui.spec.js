@@ -1370,6 +1370,34 @@ test.describe('Liste des dessins et photos de l’iPhone', () => {
 });
 
 test.describe('Panier', () => {
+  test('le retour arrière ferme la fenêtre ouverte (ajout au panier, panier) sans quitter l’atelier', async ({ app }) => {
+    const { page } = app;
+    await app.import(['page-cutout.png', 'page-two.png']);
+    const url = page.url();
+    const dialogState = () => page.evaluate(() => (history.state && history.state.atelierDialog) || null);
+    await page.locator('.order-cta-desk').click();
+    await expect(page.locator('#cart-add')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('#cart-add')).toBeHidden();
+    expect(page.url()).toBe(url);
+    // fermée par son bouton : son entrée d'historique part avec elle (un retour arrière de plus quitterait l'atelier)
+    await page.locator('.order-cta-desk').click();
+    await expect(page.locator('#cart-add')).toBeVisible();
+    await page.locator('#cart-add [data-close]').first().click();
+    await expect(page.locator('#cart-add')).toBeHidden();
+    await expect.poll(dialogState).toBe(null);
+    // une fenêtre qui en ouvre une autre (le panier depuis l'ajout) : le retour arrière ferme la dernière
+    await page.locator('.order-cta-desk').click();
+    await page.locator('#cart-add-ok').click();
+    await expect(page.locator('#cart')).toBeVisible();
+    await expect(page.locator('#cart-add')).toBeHidden();
+    await page.waitForTimeout(300);
+    await page.goBack();
+    await expect(page.locator('#cart')).toBeHidden();
+    expect(page.url()).toBe(url);
+    await expect.poll(dialogState).toBe(null);
+    expect(app.errors).toEqual([]);
+  });
   test('ajouter des propositions, régler, retirer, retrouver après rechargement, revoir et commander', async ({ page }) => {
     test.setTimeout(240000);
     const { fixture } = require('./helpers');

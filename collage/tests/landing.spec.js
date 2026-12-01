@@ -457,3 +457,34 @@ test('page introuvable : à toute profondeur, liens depuis la racine, en frança
     await ctx.close();
   }
 });
+
+// une inscription faite depuis Mes commandes : on y reste (la fenêtre de bienvenue s'ouvre sur place), et
+// le lien de confirmation y ramène
+test('Mes commandes : créer un compte depuis la page y laisse, sans renvoyer à l’accueil', async ({ browser }) => {
+  const FAKE = require('fs').readFileSync(path.join(__dirname, 'fake-supabase.js'), 'utf8');
+  const COLLAGE = path.join(__dirname, '..');
+  const ctx = await browser.newContext(PHONE);
+  const page = await ctx.newPage();
+  await page.route('http://accueil.test/**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/atelier/vendor/supabase.js') return route.fulfill({ contentType: 'text/javascript', body: FAKE });
+    if (url.pathname === '/atelier/config.js') return route.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: 'https://fake.supabase.co', supabaseAnonKey: 'anon' };" });
+    if (url.pathname.startsWith('/atelier/js/')) return route.fulfill({ path: path.join(COLLAGE, 'js', url.pathname.slice('/atelier/js/'.length)) });
+    if (url.pathname === '/commande-partage.js') return route.fulfill({ path: path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'commande.js') });
+    if (url.pathname.startsWith('/atelier/')) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ path: path.join(LANDING, url.pathname === '/' ? 'index.html' : url.pathname.slice(1)) });
+  });
+  await page.addInitScript(() => localStorage.setItem('atelier-gribouille:lang', 'fr'));
+  await page.goto('http://accueil.test/commandes.html');
+  await page.locator('a.nav-account').click();
+  const modal = page.locator('#acc-modal');
+  await expect(modal).toBeVisible();
+  await modal.locator('[data-mode="signup"]').click();
+  await page.fill('#accm-name', 'Lou');
+  await page.fill('#accm-email', 'lou@example.org');
+  await page.fill('#accm-password', 'Rouge-Soleil-42');
+  await page.locator('#accm-submit').click();
+  await expect(page.locator('.acc-notice')).toContainText('Votre compte est créé');
+  expect(page.url()).toBe('http://accueil.test/commandes.html');
+  await ctx.close();
+});

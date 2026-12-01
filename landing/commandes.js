@@ -39,6 +39,17 @@ const STEPS = [['payee', 'Confirmée'], ['en_preparation', 'En préparation'], [
 const digitalOnly = (o) => (o.items || []).length > 0 && (o.items || []).every((it) => it.product === 'hd' || it.product === 'guide');
 // le guide de découpe, envoyé avec la confirmation : la commande ne s'annule plus en ligne
 // (le kit aussi : son guide de découpe part avec la confirmation)
+// la pastille d'une commande : fichiers HD seuls, l'état du fichier (en préparation, prêt, téléchargé)
+// plutôt que « Payée » ; sinon le statut de la commande
+function pillLabel(o) {
+  const hdOnly = digitalOnly(o) && (o.items || []).some((it) => it.product === 'hd');
+  if (hdOnly && ['payee', 'livree'].includes(o.status)) {
+    if (o.hd_downloaded_at) return t('Téléchargé');
+    if (o.hd_requested_at && !o.hd_ready_at) return t('En préparation');
+    return t('Prêt à télécharger');
+  }
+  return t(STATUS[o.status]);
+}
 const hasGuide = (o) => (o.items || []).some((it) => it.product === 'guide' || it.product === 'kit');
 const HD_PAID = ['payee', 'en_preparation', 'expediee', 'livree'];
 const deliveryName = (o) => (o.delivery === 'express' ? t('Chronopost express, à domicile en 24 h') : t('Colissimo, à domicile (2 à 3 jours)'));
@@ -129,7 +140,7 @@ function renderList() {
     main.innerHTML = `<b>${esc(o.ref)}</b><span class="o-meta">${esc(day(o.paid_at || o.created_at))} · ${esc(count > 1 ? tf('{0} articles', count) : t('1 article'))}</span>`;
     const side = document.createElement('span');
     side.className = 'o-side';
-    side.innerHTML = `<span class="o-pill s-${esc(o.status)}">${esc(t(STATUS[o.status]))}</span><span class="o-total">${esc(euros(o.total_cents))}</span><span class="o-see">${esc(t('Voir le détail'))} ›</span>`;
+    side.innerHTML = `<span class="o-pill s-${esc(o.status)}">${esc(pillLabel(o))}</span><span class="o-total">${esc(euros(o.total_cents))}</span><span class="o-see">${esc(t('Voir le détail'))} ›</span>`;
     b.append(row, main, side);
     b.addEventListener('click', () => openDetail(o.ref));
     li.appendChild(b);
@@ -171,7 +182,7 @@ function fillDetail(o) {
   const cancelled = o.status === 'annulee', pending = o.status === 'attente_paiement';
   const step = STEPS.findIndex(([k]) => k === o.status);
   const parts = [];
-  parts.push(`<p class="od-kicker">${esc(t('Commande'))}</p><h2 class="od-title" id="od-title">${esc(o.ref)}</h2><p class="od-date">${esc(tf('Passée le {0}', day(o.paid_at || o.created_at)))} · <span class="o-pill s-${esc(o.status)}">${esc(t(STATUS[o.status]))}</span></p>`);
+  parts.push(`<p class="od-kicker">${esc(t('Commande'))}</p><h2 class="od-title" id="od-title">${esc(o.ref)}</h2><p class="od-date">${esc(tf('Passée le {0}', day(o.paid_at || o.created_at)))} · <span class="o-pill s-${esc(o.status)}">${esc(pillLabel(o))}</span></p>`);
   if (cancelled) {
     parts.push(`<p class="od-cancelled">${esc(o.cancelled_at ? tf('Commande annulée le {0}. Le remboursement est fait sur votre moyen de paiement (5 à 10 jours en général).', day(o.cancelled_at)) : t('Commande annulée. Le remboursement est fait sur votre moyen de paiement (5 à 10 jours en général).'))}</p>`);
   } else if (pending) {

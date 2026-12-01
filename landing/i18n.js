@@ -27,6 +27,8 @@
     "En préparation": "Being prepared",
     "Expédiée": "Shipped",
     "Livrée": "Delivered",
+    "Prêt à télécharger": "Ready to download",
+    "Téléchargé": "Downloaded",
     "Annulée": "Cancelled",
     "Confirmée": "Confirmed",
     "Chronopost express, à domicile en 24 h": "Chronopost express, home delivery in 24 h",
