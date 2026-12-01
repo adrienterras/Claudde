@@ -56,7 +56,9 @@ en France (`COUNTRIES`) et le rappelle au-dessus de l'adresse (`SHIP_ZONE`).
 4. **Webhook** : Stripe (environnement de test) → Développeurs → Webhooks → Ajouter une destination :
    - URL : `https://yfrerlyndrpfgerkbkyr.supabase.co/functions/v1/stripe-webhook` ;
    - événements : `checkout.session.completed`, `checkout.session.expired`,
-     `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`.
+     `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, et
+     `charge.refunded` (un remboursement fait dans le tableau de bord Stripe : en entier, la commande passe
+     « annulée » et le client est prévenu ; en partie, l'historique le note).
 
    Copier ensuite le **secret de signature** (`whsec_…`) dans Supabase → Edge Functions → Secrets →
    `STRIPE_WEBHOOK_SECRET`.

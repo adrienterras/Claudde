@@ -95,7 +95,7 @@ test.describe('Bordure blanche', () => {
     expect(it.margin).toBe(true);
     expect(it.frame).toBeUndefined();
     await page.evaluate(() => document.getElementById('cart-add-view').click());
-    await expect(page.locator('#cart')).toContainText('avec une bordure blanche de 3 cm');
+    await expect(page.locator('#cart')).toContainText(', bordure blanche de 3 cm');
   });
 
   test('export d’un tableau imprimé : le choix de la bordure blanche, mémorisé ; l’image exportée porte 3 cm de blanc, le PDF une page à la taille de la feuille', async ({ page }) => {
@@ -272,7 +272,7 @@ test.describe('Bordure blanche', () => {
     expect(it2.mat).toBe(false);
     expect(it2.margin).toBe(true);
     await page.evaluate(() => document.getElementById('cart-add-view').click());
-    await expect(page.locator('#cart')).toContainText('sans passe-partout, avec une bordure blanche de 3 cm');
+    await expect(page.locator('#cart')).toContainText(', bordure blanche de 3 cm');
     // la mise en scène rouverte : encadré, comme choisi à la commande
     await page.evaluate(() => document.querySelectorAll('.account-modal:not([hidden]) [data-close]').forEach((b) => b.click()));
     await page.evaluate(() => document.getElementById('scene-open').click());

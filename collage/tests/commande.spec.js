@@ -28,6 +28,36 @@ test.describe('Commandes : calcul côté serveur', () => {
     }
   });
 
+  test('un remboursement fait dans Stripe : en entier, la commande est annulée ; en partie, noté ; déjà annulée par le site, rien', async () => {
+    const m = await import(MOD);
+    const paid = { status: 'expediee' };
+    expect(m.refundOf(paid, { amount: 15890, amount_refunded: 15890, refunded: true })).toEqual({ status: 'annulee', line: 'remboursée en entier depuis Stripe (158,90 €)' });
+    expect(m.refundOf(paid, { amount: 15890, amount_refunded: 2000, refunded: false })).toEqual({ status: null, line: 'remboursement partiel depuis Stripe : 20,00 € sur 158,90 €' });
+    expect(m.refundOf({ status: 'annulee' }, { amount: 100, amount_refunded: 100, refunded: true })).toBe(null);
+    expect(m.refundOf({ status: 'attente_paiement' }, { amount: 100, amount_refunded: 100, refunded: true })).toBe(null);
+    expect(m.refundOf(paid, { amount: 100, amount_refunded: 0 })).toBe(null);
+    expect(m.refundOf(null, { amount: 100, amount_refunded: 100 })).toBe(null);
+  });
+
+  test('la page Tarifs publie les frais de livraison du catalogue (Colissimo et Chronopost, papier et encadré) et les délais', async () => {
+    const m = await import(MOD);
+    const html = require('fs').readFileSync(path.join(__dirname, '..', '..', 'landing', 'tarifs.html'), 'utf8');
+    const eur = (v) => `${v.toFixed(2).replace('.', ',')} €`;
+    for (const mode of ['domicile', 'express']) {
+      const t = html.split(`data-mode="${mode}"`)[1].split('</table>')[0];
+      const rows = [...t.matchAll(/<tr><td>([^<]+)<\/td><td class="p">([^<]+)<\/td><td class="p">([^<]+)<\/td><\/tr>/g)];
+      expect(rows.map((r) => r[1])).toEqual(Object.keys(m.SIZES).map((k) => `${m.SIZES[k][0]} × ${m.SIZES[k][1]} cm`));
+      rows.forEach((r, i) => {
+        const size = Object.keys(m.SIZES)[i];
+        expect([r[2], r[3]], `${mode} ${size}`).toEqual([eur(m.SHIPPING[mode].papier[size]), eur(m.SHIPPING[mode].cadre[size])]);
+      });
+    }
+    expect(html).toContain(`plus ${m.SHIPPING.extra} € par tableau supplémentaire`);
+    expect(html).toContain(`préparé en ${m.PREP_DAYS} jours ouvrés`);
+    expect(html).toContain(`soit ${m.PREP_DAYS + m.DELIVERY.domicile.min} à ${m.PREP_DAYS + m.DELIVERY.domicile.max} jours ouvrés en tout`);
+    expect(html).toContain(`soit ${m.PREP_DAYS + m.DELIVERY.express.max} jours ouvrés en tout`);
+  });
+
   test('chaque article est vérifié, son prix recalculé ; la livraison : le plus cher à expédier, plus 5 € par article imprimé de plus', async () => {
     const m = await load();
     expect(m.normalizeItem(cart({ size: '99x99' }))).toBeNull();
@@ -46,8 +76,8 @@ test.describe('Commandes : calcul côté serveur', () => {
       { id: 'f', name: 'Pas au panier', meta: {} },
     ]);
     expect(items.map((it) => [it.compId, it.unit, it.qty])).toEqual([['a', 129, 2], ['b', 39, 1], ['c', 45 + 45 + 6, 1], ['d', 29, 1]]);
-    expect(items[0].label).toBe('Tableau encadré 50 × 70 cm, cadre bois noir, avec passe-partout');
-    expect(items[1].label).toBe('Affiche 21 × 30 cm, bordure blanche');
+    expect(items[0].label).toBe('Tableau encadré 50 × 70 cm, cadre bois noir, avec passe-partout (impression 40 × 50 cm)');
+    expect(items[1].label).toBe('Affiche 21 × 30 cm, bordure blanche de 3 cm');
     const t = m.totals(items);
     // tirages : 2 × 50 × 70 encadré (24,90 €) et une affiche (9,90 €) → 24,90 + 2 × 5 ; le kit a sa livraison comprise
     expect(t.shipping).toBe(3490);
@@ -140,7 +170,7 @@ test.describe('Commandes : calcul côté serveur', () => {
     expect(e.customerEmail('payee', order, null, {}).text).toContain('depuis Mes commandes');
     // le libellé du fichier HD dit la bordure blanche choisie
     const c2 = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'commande.js')).href);
-    expect(c2.itemLabel({ product: 'hd', size: '50x70', W: 50, H: 70, margin: true })).toBe('Fichier HD 50 × 70 cm, bordure blanche');
+    expect(c2.itemLabel({ product: 'hd', size: '50x70', W: 50, H: 70, margin: true })).toBe('Fichier HD 50 × 70 cm, bordure blanche de 3 cm');
     expect(c2.itemLabel({ product: 'hd', size: '50x70', W: 50, H: 70 })).toBe('Fichier HD 50 × 70 cm');
     // (sans préparation d'avance : téléchargé dans Mes commandes, fait dans le navigateur)
     expect(e.customerEmail('payee', Object.assign({}, hdOnly, { hd_requested_at: null }), null, {}).text).toContain('Votre fichier HD est prêt : téléchargez-le depuis Mes commandes');
@@ -263,18 +293,18 @@ test.describe('Commandes : calcul côté serveur', () => {
     expect(p.get('shipping_options[0][shipping_rate_data][fixed_amount][amount]')).toBe('2990');
     expect(p.get('shipping_options[0][shipping_rate_data][metadata][mode]')).toBe('domicile');
     expect(p.get('shipping_options[0][shipping_rate_data][display_name]')).toBe('Colissimo, à domicile');
-    expect(p.get('shipping_options[0][shipping_rate_data][delivery_estimate][maximum][value]')).toBe('3');
+    expect(p.get('shipping_options[0][shipping_rate_data][delivery_estimate][maximum][value]')).toBe('8'); // (5 jours ouvrés de préparation + 2 à 3)
     // express : 34,90 € (50 × 70 encadré) + 5 €, en 24 h
     expect(p.get('shipping_options[1][shipping_rate_data][fixed_amount][amount]')).toBe('3990');
     expect(p.get('shipping_options[1][shipping_rate_data][metadata][mode]')).toBe('express');
-    expect(p.get('shipping_options[1][shipping_rate_data][display_name]')).toBe('Chronopost express, à domicile en 24 h');
-    expect(p.get('shipping_options[1][shipping_rate_data][delivery_estimate][minimum][value]')).toBe('1');
+    expect(p.get('shipping_options[1][shipping_rate_data][display_name]')).toBe('Chronopost express, à domicile (24 h après l’expédition)');
+    expect(p.get('shipping_options[1][shipping_rate_data][delivery_estimate][minimum][value]')).toBe('6'); // (5 + 1)
     expect(p.has('shipping_options[2][shipping_rate_data][type]')).toBe(false);
     // une page de paiement abandonnée expire au bout de 31 minutes
     const at = new Map(m.checkoutParams({ order: { id: 'o', ref: 'R' }, items, now: 1795600000000 })).get('expires_at');
     expect(at).toBe(String(1795600000 + 31 * 60));
     // le récapitulatif écrit au-dessus du bouton Payer (Stripe replie le détail sur téléphone)
-    expect(p.get('custom_text[submit][message]')).toBe('Votre commande : Lou — Tableau encadré 50 × 70 cm, cadre bois noir, avec passe-partout × 2 : 258,00 € · HD — Fichier HD : 29,00 € · Livraison : Colissimo 29,90 € ou Chronopost express 39,90 € · Total : 316,90 € avec Colissimo');
+    expect(p.get('custom_text[submit][message]')).toBe('Votre commande : Lou — Tableau encadré 50 × 70 cm, cadre bois noir, avec passe-partout (impression 40 × 50 cm) × 2 : 258,00 € · HD — Fichier HD : 29,00 € · Livraison : Colissimo 29,90 € ou Chronopost express 39,90 € · Total : 316,90 € avec Colissimo');
     const many = m.orderItems(Array.from({ length: 40 }, (_, i) => ({ id: `x${i}`, name: `Œuvre numéro ${i} avec un titre assez long`, meta: { cart: cart() } })));
     expect(m.summary(many).length).toBeLessThanOrEqual(1200);
     expect(m.summary(many)).toMatch(/et \d+ autre\(s\) article\(s\) · Livraison : Colissimo .* · Total : /);

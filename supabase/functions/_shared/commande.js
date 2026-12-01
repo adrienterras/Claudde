@@ -25,7 +25,7 @@ export const SIZES = { '21x30': [21, 30], '30x40': [30, 40], '40x50': [40, 50], 
  * Livraison à domicile en France métropolitaine (Corse comprise), en euros TTC — montants PROVISOIRES, à
  * remplacer par les coûts réels (transporteur, emballage) avant le passage en production. Deux modes, au
  * choix du client sur la page de paiement : standard (Colissimo, 2 à 3 jours ouvrés) et express
- * (Chronopost, 24 h). Prix : l'article le plus cher à expédier, plus EXTRA par article imprimé de plus
+ * (Chronopost, 24 h), après les PREP_DAYS jours ouvrés de préparation. Prix : l'article le plus cher à expédier, plus EXTRA par article imprimé de plus
  * (quantités comprises). Le kit DIY a sa livraison standard comprise dans son prix (KIT_BASE) ; fichier
  * HD et guide : rien à livrer.
  */
@@ -40,10 +40,13 @@ export const SHIPPING = {
   },
   extra: 5,
 };
-// le nom de chaque mode sur la page de paiement, et son délai en jours ouvrés
+// la préparation d'un tableau imprimé (impression, encadrement, emballage), en jours ouvrés, avant l'envoi
+export const PREP_DAYS = 5;
+// le nom de chaque mode sur la page de paiement, et le délai du transporteur en jours ouvrés, après
+// l'expédition (la page de paiement annonce la préparation comprise : PREP_DAYS de plus)
 export const DELIVERY = {
   domicile: { name: 'Colissimo, à domicile', short: 'Colissimo', min: 2, max: 3 },
-  express: { name: 'Chronopost express, à domicile en 24 h', short: 'Chronopost express', min: 1, max: 1 },
+  express: { name: 'Chronopost express, à domicile (24 h après l’expédition)', short: 'Chronopost express', min: 1, max: 1 },
 };
 export const COUNTRIES = ['FR'];
 export const SHIP_ZONE = 'Livraison en France métropolitaine uniquement (Corse comprise).';
@@ -110,12 +113,18 @@ export const needsDelivery = (items) => items.some((it) => it.product === 'print
 const fmt = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 const sizeLabel = (size, W, H) => { const [a, b] = SIZES[size]; return W >= H ? `${b} × ${a} cm` : `${a} × ${b} cm`; };
 // l'article en clair (page de paiement Stripe, trace de la commande)
+// (le même libellé dans le panier de l'atelier, productLabel de collage/js/app.js, la page de paiement,
+// les e-mails, Mes commandes et la page de l'équipe)
 export function itemLabel(it) {
+  const border = `bordure blanche de ${MARGIN_CM} cm`;
   if (it.product === 'print' && it.finish === 'cadre') {
-    return `Tableau encadré ${sizeLabel(it.size, it.W, it.H)}, cadre ${FRAMES[it.frame]}, ${it.mat ? 'avec passe-partout' : it.margin ? 'bordure blanche' : 'sans passe-partout'}`;
+    // (avec passe-partout, l'œuvre est imprimée à la taille en dessous : dite)
+    const m = PRINT_FRAMES[it.size] && PRINT_FRAMES[it.size].mat;
+    const inner = m ? (it.W >= it.H ? `${fmt(Math.max(...m))} × ${fmt(Math.min(...m))} cm` : `${fmt(Math.min(...m))} × ${fmt(Math.max(...m))} cm`) : '';
+    return `Tableau encadré ${sizeLabel(it.size, it.W, it.H)}, cadre ${FRAMES[it.frame]}, ${it.mat ? `avec passe-partout${inner ? ` (impression ${inner})` : ''}` : it.margin ? border : 'sans passe-partout'}`;
   }
-  if (it.product === 'print') return `Affiche ${sizeLabel(it.size, it.W, it.H)}${it.margin ? ', bordure blanche' : ''}`;
-  if (it.product === 'hd') return `Fichier HD${it.size ? ` ${sizeLabel(it.size, it.W, it.H)}` : ''}${it.margin ? ', bordure blanche' : ''}`;
+  if (it.product === 'print') return `Affiche ${sizeLabel(it.size, it.W, it.H)}${it.margin ? `, ${border}` : ''}`;
+  if (it.product === 'hd') return `Fichier HD${it.size ? ` ${sizeLabel(it.size, it.W, it.H)}` : ''}${it.margin ? `, ${border}` : ''}`;
   if (it.product === 'guide') return 'Guide DIY';
   const parts = ['guide imprimé et gabarits', it.kit.toile ? `toile ${fmt(it.W)} × ${fmt(it.H)} cm` : 'sans toile', it.kit.colle ? 'colle et vernis' : null, it.kit.pinceau ? 'pinceaux' : null].filter(Boolean);
   return `Kit DIY : ${parts.join(', ')}`;
@@ -244,13 +253,25 @@ export function checkoutParams({ order, items, email, origin, now = Date.now() }
       const s = `shipping_options[${i}][shipping_rate_data]`, d = DELIVERY[o.mode];
       p.push([`${s}[type]`, 'fixed_amount'], [`${s}[fixed_amount][amount]`, String(o.cents)], [`${s}[fixed_amount][currency]`, 'eur'],
         [`${s}[display_name]`, o.cents ? d.name : `${d.name} (comprise dans le kit)`], [`${s}[metadata][mode]`, o.mode],
-        [`${s}[delivery_estimate][minimum][unit]`, 'business_day'], [`${s}[delivery_estimate][minimum][value]`, String(d.min)],
-        [`${s}[delivery_estimate][maximum][unit]`, 'business_day'], [`${s}[delivery_estimate][maximum][value]`, String(d.max)]);
+        // (préparation comprise : un kit seul part aussi après sa préparation)
+        [`${s}[delivery_estimate][minimum][unit]`, 'business_day'], [`${s}[delivery_estimate][minimum][value]`, String(PREP_DAYS + d.min)],
+        [`${s}[delivery_estimate][maximum][unit]`, 'business_day'], [`${s}[delivery_estimate][maximum][value]`, String(PREP_DAYS + d.max)]);
     });
   }
   return p;
 }
 const eur = (c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+
+// un remboursement fait directement dans Stripe (événement charge.refunded) : ce qu'il change à la commande.
+// En entier : la commande passe « annulée » (le client est prévenu) ; en partie : une ligne d'historique.
+// Une commande déjà annulée (remboursée par le site : commande-annuler) ne change pas.
+export function refundOf(order, charge) {
+  if (!order || !charge) return null;
+  const refunded = Number(charge.amount_refunded) || 0, amount = Number(charge.amount) || 0;
+  if (refunded <= 0 || !['payee', 'en_preparation', 'expediee', 'livree'].includes(order.status)) return null;
+  if (charge.refunded === true || (amount && refunded >= amount)) return { status: 'annulee', line: `remboursée en entier depuis Stripe (${eur(refunded)})` };
+  return { status: null, line: `remboursement partiel depuis Stripe : ${eur(refunded)} sur ${eur(amount)}` };
+}
 // « Votre commande : Lou — Affiche 21 × 30 cm : 39,00 € · Livraison : Colissimo 9,90 € ou Chronopost
 // express 19,90 € · Total : 48,90 € avec Colissimo » (Stripe limite ce texte à 1 200 caractères : les
 // titres sont raccourcis, les articles au-delà comptés)

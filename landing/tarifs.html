@@ -138,6 +138,9 @@
     .grid-diy .line { display: block; white-space: nowrap; } /* une taille par ligne */
     .diy-way { display: flex; align-items: center; gap: 10px; margin: 30px 0 12px; font-family: var(--f-display); font-weight: 400; font-size: 1.35rem; }
     .diy-way:first-of-type { margin-top: 8px; }
+    /* la livraison : un tableau par transporteur, son délai en petit */
+    .ship-way { margin: 26px 0 10px; font-family: var(--f-display); font-weight: 400; font-size: 1.3rem; }
+    .ship-way small { display: block; margin-top: 4px; font-family: var(--f-body); font-size: .8rem; color: var(--muted); }
     .diy-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--surface); font-family: var(--f-body); font-size: .85rem; font-weight: 600; flex: none; }
     .grid-diy tr.total td { border-top: 2px solid var(--line); background: var(--surface-2); font-weight: 600; }
     /* téléphone : une carte par offre — le nom et le prix sur une ligne, ce qui est compris dessous,
@@ -359,6 +362,41 @@
         <div class="notes">
           <p class="note">Avec ou sans passe-partout, au même prix : sans, l’œuvre remplit le cadre (un A4 dans le 21 × 30) ; avec, elle est imprimée à la taille en dessous (un A4 dans le 30 × 40, un 30 × 40 dans le 40 × 50, un 40 × 50 dans le 50 × 70, un 50 × 70 dans le 70 × 100).</p>
           <p class="note">Chaque tableau imprimé est préparé à partir de vos scans relus en pleine définition : les traits restent nets, même en grand format. Autres tailles et formats beaux-arts sur demande.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- la livraison des tableaux imprimés : les montants du catalogue partagé (supabase/functions/_shared/commande.js,
+         SHIPPING ; un test vérifie qu'ils sont les mêmes), la préparation (PREP_DAYS) puis le transporteur -->
+    <section class="block" id="livraison">
+      <div class="wrap">
+        <h2>La livraison</h2>
+        <p>Chaque tableau imprimé est préparé en 5 jours ouvrés (impression, encadrement, emballage), puis livré à domicile en France métropolitaine, Corse comprise. Le fichier HD n’a rien à livrer.</p>
+        <h3 class="ship-way">Colissimo, à domicile <small>2 à 3 jours ouvrés après l’expédition, soit 7 à 8 jours ouvrés en tout</small></h3>
+        <table class="grid-prices grid-ship" data-mode="domicile">
+          <thead><tr><th>Taille</th><th>Papier premium, sans cadre</th><th>Encadré, prêt à accrocher</th></tr></thead>
+          <tbody>
+            <tr><td>21 × 30 cm</td><td class="p">9,90 €</td><td class="p">14,90 €</td></tr>
+            <tr><td>30 × 40 cm</td><td class="p">9,90 €</td><td class="p">19,90 €</td></tr>
+            <tr><td>40 × 50 cm</td><td class="p">9,90 €</td><td class="p">19,90 €</td></tr>
+            <tr><td>50 × 70 cm</td><td class="p">9,90 €</td><td class="p">24,90 €</td></tr>
+            <tr><td>70 × 100 cm</td><td class="p">11,90 €</td><td class="p">39,90 €</td></tr>
+          </tbody>
+        </table>
+        <h3 class="ship-way">Chronopost express, à domicile <small>24 h après l’expédition, soit 6 jours ouvrés en tout</small></h3>
+        <table class="grid-prices grid-ship" data-mode="express">
+          <thead><tr><th>Taille</th><th>Papier premium, sans cadre</th><th>Encadré, prêt à accrocher</th></tr></thead>
+          <tbody>
+            <tr><td>21 × 30 cm</td><td class="p">19,90 €</td><td class="p">24,90 €</td></tr>
+            <tr><td>30 × 40 cm</td><td class="p">19,90 €</td><td class="p">29,90 €</td></tr>
+            <tr><td>40 × 50 cm</td><td class="p">19,90 €</td><td class="p">29,90 €</td></tr>
+            <tr><td>50 × 70 cm</td><td class="p">19,90 €</td><td class="p">34,90 €</td></tr>
+            <tr><td>70 × 100 cm</td><td class="p">21,90 €</td><td class="p">49,90 €</td></tr>
+          </tbody>
+        </table>
+        <div class="notes">
+          <p class="note">Le mode de livraison se choisit à la page de paiement.</p>
+          <p class="note">Plusieurs tableaux dans la même commande : la livraison du plus cher à expédier, plus 5 € par tableau supplémentaire.</p>
         </div>
       </div>
     </section>

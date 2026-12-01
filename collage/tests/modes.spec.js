@@ -383,7 +383,7 @@ test.describe('Atelier Impression et atelier Toile', () => {
     await expect(page.locator('#cart-add [data-frame-kind="bois-noir"]')).toHaveClass(/on/);
     // dans le panier, l'article dit le cadre, le passe-partout et les deux tailles
     await page.locator('#cart-add-ok').click();
-    await expect(page.locator('#cart .cart-item small').first()).toHaveText('Tableau imprimé encadré : cadre bois noir 21 × 30 cm, sans passe-partout, impression 21 × 29,7 cm');
+    await expect(page.locator('#cart .cart-item small').first()).toHaveText('Tableau encadré 21 × 30 cm, cadre bois noir, sans passe-partout');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('atelier-gribouille:panier')).map((it) => [it.frame, it.mat]))).toEqual([['bois-noir', false]]);
     await page.locator('#cart [data-close]').first().click();
     // sauvegardée puis rouverte : le mode et le cadre reviennent

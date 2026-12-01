@@ -1448,7 +1448,7 @@ test.describe('Panier', () => {
     await expect(page.locator('#cart-add .cart-hd-dims')).toContainText('bordure blanche de 3 cm');
     await page.locator('#cart-add-ok').click();
     await expect(page.locator('#cart .cart-item')).toHaveCount(2);
-    await expect(page.locator('#cart .cart-item').nth(1)).toContainText(/Fichier HD (40 × 50|50 × 40) cm, avec une bordure blanche de 3 cm/);
+    await expect(page.locator('#cart .cart-item').nth(1)).toContainText(/Fichier HD (40 × 50|50 × 40) cm, bordure blanche de 3 cm/);
     // le fichier HD s'achète en un seul exemplaire : pas de quantité
     await expect(page.locator('#cart .cart-item').nth(1).locator('.cart-qty')).toHaveCount(0);
     expect(euros(await page.locator('#cart .cart-total b').textContent()) - euros((await page.locator('#cart .cart-ship:not([hidden]) b').allTextContents())[0] || '0')).toBeCloseTo(258 + 29, 2); // (la livraison comptée à part)

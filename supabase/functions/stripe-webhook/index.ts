@@ -3,7 +3,7 @@
 // commandées (figées, gardées hors de la purge) ; page de paiement abandonnée : la commande aussi.
 // Chaque notification est vérifiée (signature, secret STRIPE_WEBHOOK_SECRET) ; une notification reçue
 // deux fois ne change rien de plus.
-import { verifySignature, orderTrace, invoiceLink } from '../_shared/commande.js';
+import { verifySignature, orderTrace, invoiceLink, refundOf } from '../_shared/commande.js';
 import { customerEmail, customerAddress, shopEmail, shopAddress, send, visualsOf } from '../_shared/emails.js';
 import { rest, thumbsOf, storageGet, storagePut } from '../_shared/supabase.js';
 import { orderLog } from '../_shared/historique.js';
@@ -125,6 +125,21 @@ async function afterPayment(session: any, order: any, at: string) {
   }
 }
 
+// un remboursement fait directement dans Stripe (tableau de bord Stripe) : la commande le suit
+async function refunded(charge: any) {
+  const pi = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent && charge.payment_intent.id;
+  if (!pi || !/^pi_[A-Za-z0-9]+$/.test(pi)) return;
+  const [order] = (await rest('GET', `orders?payment_intent=eq.${pi}&select=*`)) || [];
+  const r = refundOf(order, charge);
+  if (!r) return;
+  if (!r.status) { await orderLog(order.id, null, r.line, 'Stripe'); return; }
+  const won = await rest('PATCH', `orders?id=eq.${order.id}&status=eq.${order.status}`, { status: r.status, updated_at: new Date().toISOString() }, 'return=representation');
+  if (!won || !won.length) return; // (changée entre-temps : annulée par le site, par exemple)
+  await orderLog(order.id, null, r.line, 'Stripe');
+  const saved = won[0];
+  await send(customerAddress(saved), customerEmail('annulee', saved, visualsOf(saved, await thumbsOf(saved))));
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('méthode non permise', { status: 405 });
   const payload = await req.text();
@@ -134,6 +149,7 @@ Deno.serve(async (req) => {
     const session = event.data && event.data.object;
     if (event.type === 'checkout.session.completed' && session.payment_status === 'paid') await paid(session);
     else if (event.type === 'checkout.session.async_payment_succeeded') await paid(session);
+    else if (event.type === 'charge.refunded') await refunded(session);
     else if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
       const id = session.metadata && session.metadata.order_id;
       if (id) await rest('PATCH', `orders?id=eq.${id}&status=eq.attente_paiement`, { status: 'abandonnee' });

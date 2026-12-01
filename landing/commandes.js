@@ -52,7 +52,8 @@ function pillLabel(o) {
 }
 const hasGuide = (o) => (o.items || []).some((it) => it.product === 'guide' || it.product === 'kit');
 const HD_PAID = ['payee', 'en_preparation', 'expediee', 'livree'];
-const deliveryName = (o) => (o.delivery === 'express' ? t('Chronopost express, à domicile en 24 h') : t('Colissimo, à domicile (2 à 3 jours)'));
+// (le délai du transporteur, après l'expédition ; la préparation, 5 jours ouvrés, vient avant)
+const deliveryName = (o) => (o.delivery === 'express' ? t('Chronopost express, à domicile (24 h après l’expédition)') : t('Colissimo, à domicile (2 à 3 jours après l’expédition)'));
 const subtotalOf = (o) => (o.subtotal_cents != null ? o.subtotal_cents : Number(o.total_cents || 0) - Number(o.shipping_cents || 0));
 const addressLines = (o) => {
   const s = o.shipping || {}, a = s.address || {};

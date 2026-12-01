@@ -34,7 +34,7 @@ const isExpress = (o) => o.delivery === 'express';
 // livraison payée est choisi d'avance
 const CARRIERS = ['Colissimo', 'Chronopost'];
 const carrierOf = (o) => (CARRIERS.includes(o.carrier) ? o.carrier : isExpress(o) ? 'Chronopost' : 'Colissimo');
-const deliveryName = (o) => (isExpress(o) ? 'Chronopost express, à domicile en 24 h' : 'Colissimo, à domicile');
+const deliveryName = (o) => (isExpress(o) ? 'Chronopost express (24 h après l’expédition)' : 'Colissimo (2 à 3 jours après l’expédition)');
 const count = (o) => (o.items || []).reduce((n, it) => n + (Number(it.qty) || 1), 0);
 const addressLines = (o) => {
   const s = o.shipping || {}, a = s.address || {};

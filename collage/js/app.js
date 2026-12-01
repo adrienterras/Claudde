@@ -9040,16 +9040,16 @@ Réponds uniquement avec ce JSON :
     return `${fmt(pw)} × ${fmt(ph)} cm`;
   }
   function productLabel(it) {
+    // (le même libellé que celui de la commande, côté serveur : itemLabel de supabase/functions/_shared/commande.js)
     if (it.product === 'print' && it.finish === 'cadre') {
+      const frame = frameKindName(it.frame).toLowerCase(), size = sizeLabel(it.size, it.W, it.H);
       return it.mat
-        ? tr`Tableau imprimé encadré : cadre ${frameKindName(it.frame).toLowerCase()} ${sizeLabel(it.size, it.W, it.H)}, avec passe-partout, impression ${printSizeOf(it)}`
-        : it.margin
-          ? tr`Tableau imprimé encadré : cadre ${frameKindName(it.frame).toLowerCase()} ${sizeLabel(it.size, it.W, it.H)}, sans passe-partout, avec une bordure blanche de ${fmt(MARGIN_CM)} cm, impression ${printSizeOf(it)}`
-          : tr`Tableau imprimé encadré : cadre ${frameKindName(it.frame).toLowerCase()} ${sizeLabel(it.size, it.W, it.H)}, sans passe-partout, impression ${printSizeOf(it)}`;
+        ? tr`Tableau encadré ${size}, cadre ${frame}, avec passe-partout (impression ${printSizeOf(it)})`
+        : it.margin ? tr`Tableau encadré ${size}, cadre ${frame}, bordure blanche de ${fmt(MARGIN_CM)} cm` : tr`Tableau encadré ${size}, cadre ${frame}, sans passe-partout`;
     }
-    if (it.product === 'print') return it.margin ? tr`Affiche ${sizeLabel(it.size, it.W, it.H)}, avec une bordure blanche de ${fmt(MARGIN_CM)} cm` : tr`Affiche ${sizeLabel(it.size, it.W, it.H)}`;
+    if (it.product === 'print') return it.margin ? tr`Affiche ${sizeLabel(it.size, it.W, it.H)}, bordure blanche de ${fmt(MARGIN_CM)} cm` : tr`Affiche ${sizeLabel(it.size, it.W, it.H)}`;
     // fichier HD : à la taille d'impression choisie (un article d'avant ce choix n'en a pas)
-    if (it.product === 'hd' && SIZES[it.size]) return it.margin ? tr`Fichier HD ${sizeLabel(it.size, it.W, it.H)}, avec une bordure blanche de ${fmt(MARGIN_CM)} cm` : tr`Fichier HD ${sizeLabel(it.size, it.W, it.H)}`;
+    if (it.product === 'hd' && SIZES[it.size]) return it.margin ? tr`Fichier HD ${sizeLabel(it.size, it.W, it.H)}, bordure blanche de ${fmt(MARGIN_CM)} cm` : tr`Fichier HD ${sizeLabel(it.size, it.W, it.H)}`;
     // collage avec les originaux : la toile est celle de la composition, à sa taille
     const toile = `${fmt(it.W)} × ${fmt(it.H)}`;
     if (it.product === 'kit') {
@@ -9582,7 +9582,7 @@ Réponds uniquement avec ce JSON :
     box.querySelector('.cart-note').textContent = !toShip
       ? digital + (online ? ` ${tr('Paiement sécurisé par Stripe.')}` : '')
       : online
-        ? tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement). Paiement sécurisé par Stripe.') + (express ? ` ${tr`Livraison express en 24 h (Chronopost) possible à la page de paiement : ${euros(express)} au lieu de ${euros(home)}.`}` : '')
+        ? tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement). Paiement sécurisé par Stripe.') + (express ? ` ${tr`Livraison express Chronopost possible à la page de paiement (6 jours ouvrés, préparation comprise) : ${euros(express)} au lieu de ${euros(home)}.`}` : '')
         : tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement).');
     // (paiement en ligne : le bouton mène à la page de paiement Stripe ; sinon, à la commande par e-mail)
     $('cart-order').querySelector('span').textContent = online ? tr('Passer au paiement') : tr('Commander');
