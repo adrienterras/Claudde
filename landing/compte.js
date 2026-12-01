@@ -349,8 +349,9 @@
         busy(() => account().then((A) => {
           const r = A.checkPassword(pw, { email: em, name: nm });
           if (!r.ok) throw new Error(trFn`Mot de passe trop faible : ${r.problems.join(' ; ')}.`);
-          // (le lien de confirmation ramène sur Mes commandes si l'inscription s'y est faite)
-          return A.signUpEmail(em, pw, nm, isOrders() ? `${location.origin}/commandes.html` : `${location.origin}/`);
+          // (le lien de confirmation ramène sur Mes commandes si l'inscription s'y est faite ; ?bienvenue : la
+          // page dit, au retour, que l'adresse est confirmée)
+          return A.signUpEmail(em, pw, nm, `${location.origin}/${isOrders() ? 'commandes.html' : ''}?${WELCOME}`);
         }).then((r) => {
           if (window.Atelier && window.Atelier.track) window.Atelier.track('Inscription', { via: 'email' });
           const confirm = !!(r && r.needsConfirm);
@@ -402,41 +403,82 @@
   const isOrders = () => /\/commandes\.html$/.test(location.pathname);
   const MAIL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></svg>';
   const HELLO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
-  function showNotice() {
-    let n = null;
-    try { n = JSON.parse(sessionStorage.getItem(NOTICE_KEY) || 'null'); sessionStorage.removeItem(NOTICE_KEY); } catch (e) { /* ignoré */ }
-    if (!n || !(Date.now() - n.at < 10 * 60e3)) return;
+  const OK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/></svg>';
+  const WARN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg>';
+  // fixed : une fenêtre donnée (retour du lien de confirmation) ; sinon, celle laissée par l'inscription
+  function showNotice(fixed) {
+    let n = fixed && fixed.kind ? fixed : null;
+    if (!n) {
+      try { n = JSON.parse(sessionStorage.getItem(NOTICE_KEY) || 'null'); sessionStorage.removeItem(NOTICE_KEY); } catch (e) { /* ignoré */ }
+      if (!n || !(Date.now() - n.at < 10 * 60e3)) return;
+    }
     addStyle();
     const old = document.querySelector('.acc-notice');
     if (old) old.remove();
     const box = el('div', { class: 'acc-modal acc-notice', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'acc-notice-title' });
     const card = el('div', { class: 'card' });
     const ico = el('span', { class: 'ico' });
-    ico.innerHTML = n.confirm ? MAIL_ICON : HELLO_ICON;
-    const h = el('h2', { id: 'acc-notice-title', text: n.confirm ? t('Votre compte est créé') : t('Bienvenue à l’atelier !') });
+    const kind = n.kind || '';
+    ico.innerHTML = kind === 'expired' ? WARN_ICON : kind ? OK_ICON : n.confirm ? MAIL_ICON : HELLO_ICON;
+    const title = kind === 'expired' ? t('Ce lien n’est plus valable') : kind ? t('Adresse e-mail confirmée') : n.confirm ? t('Votre compte est créé') : t('Bienvenue à l’atelier !');
+    const h = el('h2', { id: 'acc-notice-title', text: title });
     const p = el('p');
-    if (n.confirm && typeof n.email === 'string' && n.email) {
+    if (kind === 'confirmed') p.textContent = t('Votre compte est activé et vous êtes connecté : vos œuvres vous suivent sur tous vos appareils.');
+    else if (kind === 'signin') p.textContent = t('Votre compte est activé. Connectez-vous pour retrouver vos œuvres sur tous vos appareils.');
+    else if (kind === 'expired') p.textContent = t('Le lien de confirmation ne sert qu’une fois et expire après 24 heures. Si votre adresse est déjà confirmée, connectez-vous ; sinon, créez à nouveau votre compte avec la même adresse pour recevoir un nouveau lien.');
+    else if (n.confirm && typeof n.email === 'string' && n.email) {
       // (l'adresse en gras, insérée comme texte)
       const [before, after] = t('Pour l’activer, ouvrez le lien que nous venons d’envoyer à {0}, puis connectez-vous.').split('{0}');
       p.append(before || '', el('b', { text: n.email }), after || '');
     } else p.textContent = t('Votre compte est créé : vos œuvres vous suivent sur tous vos appareils.');
     const x = el('button', { type: 'button', class: 'x', 'aria-label': t('Fermer'), text: '×' });
-    const ok = el('button', { type: 'button', class: 'btn btn-primary', text: t('C’est noté') });
+    const login = kind === 'signin' || kind === 'expired';
+    const ok = el('button', { type: 'button', class: 'btn btn-primary', text: login ? t('Se connecter') : t('C’est noté') });
     const shut = () => { box.remove(); document.documentElement.style.overflow = ''; document.removeEventListener('keydown', esc); };
     const esc = (e) => { if (e.key === 'Escape') shut(); };
-    x.onclick = shut; ok.onclick = shut;
+    x.onclick = shut;
+    ok.onclick = () => { shut(); if (login) openModal(); };
     box.addEventListener('click', (e) => { if (e.target === box) shut(); });
     document.addEventListener('keydown', esc);
     card.append(x, ico, h, p);
-    if (n.confirm) card.append(el('p', { class: 'hint', text: t('Rien reçu ? Regardez dans les courriers indésirables.') }));
+    if (n.confirm && !kind) card.append(el('p', { class: 'hint', text: t('Rien reçu ? Regardez dans les courriers indésirables.') }));
     card.append(ok);
     box.append(card);
     document.body.appendChild(box);
     document.documentElement.style.overflow = 'hidden';
     setTimeout(() => ok.focus(), 30);
   }
+  // Retour du lien de confirmation de l'inscription (?bienvenue, ajouté au lien par l'inscription) : la
+  // page le dit. Session ouverte : « vous êtes connecté » ; lien ouvert dans un autre navigateur (la session
+  // ne s'ouvre que là où l'on s'est inscrit, mais l'adresse est bien confirmée) : « connectez-vous » ;
+  // lien déjà servi ou expiré : on l'explique. Le repère quitte l'adresse tout de suite.
+  const WELCOME = 'bienvenue';
+  function welcomeBack() {
+    let u;
+    try { u = new URL(location.href); } catch (e) { return; }
+    if (!u.searchParams.has(WELCOME)) return;
+    const hash = new URLSearchParams(u.hash.replace(/^#/, ''));
+    const failed = u.searchParams.has('error_description') || hash.has('error_description') || u.searchParams.has('error') || hash.has('error');
+    u.searchParams.delete(WELCOME);
+    if (failed) {
+      ['error', 'error_code', 'error_description'].forEach((k) => { u.searchParams.delete(k); hash.delete(k); });
+      u.hash = hash.toString();
+    }
+    try { history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* ignoré */ }
+    const show = (kind) => { if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => showNotice({ kind })); else showNotice({ kind }); };
+    if (failed) { show('expired'); return; }
+    const wait = () => account().then((A) => new Promise((res) => {
+      if (A.user()) { res(A.user()); return; }
+      A.onChange((usr) => res(usr));
+      setTimeout(() => res(A.user()), 8000);
+    }));
+    const go = () => wait().then((usr) => show(usr ? 'confirmed' : 'signin'), () => show('signin'));
+    if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', go); else go();
+    return true;
+  }
   render();
-  if (isHome()) {
+  const back = welcomeBack();
+  if (isHome() && !back) {
     if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', showNotice); else showNotice();
   }
   // retour d'une connexion Google ou d'un lien reçu par e-mail : la session s'établit ici, sur la page

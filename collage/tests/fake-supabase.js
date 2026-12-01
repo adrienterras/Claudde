@@ -35,6 +35,7 @@
     },
     signUp({ email, password, options }) {
       if (options && options.captchaToken) window.__fake.calls.push(['captcha', 'signup', options.captchaToken]);
+      window.__fake.calls.push(['signup-redirect', options && options.emailRedirectTo]);
       if (db.users[email]) return ko('User already registered');
       if (password.length < 8) return ko('Password should be at least 8 characters');
       const u = { id: 'u-' + Math.random().toString(36).slice(2, 8), email, password, confirmed: !window.__FAKE_CONFIRM, user_metadata: (options && options.data) || {}, app_metadata: Object.assign({ provider: 'email' }, (window.__FAKE_ADMINS || []).includes(email) ? { atelier_role: 'admin' } : (window.__FAKE_VIEWERS || []).includes(email) ? { atelier_role: 'tableau' } : {}) };

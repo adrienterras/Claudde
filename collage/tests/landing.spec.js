@@ -488,3 +488,63 @@ test('Mes commandes : créer un compte depuis la page y laisse, sans renvoyer à
   expect(page.url()).toBe('http://accueil.test/commandes.html');
   await ctx.close();
 });
+
+// Le lien de confirmation de l'inscription (?bienvenue) : au retour, la page dit que l'adresse est
+// confirmée (connecté, ou « connectez-vous » si le lien s'ouvre dans un autre navigateur), ou que le lien
+// n'est plus valable ; le repère quitte l'adresse.
+test('site : retour du lien de confirmation, adresse confirmée ou lien expiré', async ({ browser }) => {
+  const FAKE = require('fs').readFileSync(path.join(__dirname, 'fake-supabase.js'), 'utf8');
+  const COLLAGE = path.join(__dirname, '..');
+  const open = async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.route('http://accueil.test/**', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/atelier/vendor/supabase.js') return route.fulfill({ contentType: 'text/javascript', body: FAKE });
+      if (url.pathname === '/atelier/config.js') return route.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: 'https://fake.supabase.co', supabaseAnonKey: 'anon' };" });
+      if (url.pathname === '/atelier/js/account.js') return route.fulfill({ path: path.join(COLLAGE, 'js', 'account.js') });
+      if (url.pathname === '/commande-partage.js') return route.fulfill({ path: path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'commande.js') });
+      if (url.pathname.startsWith('/atelier/')) return route.fulfill({ status: 404, body: '' });
+      return route.fulfill({ path: path.join(LANDING, url.pathname === '/' ? 'index.html' : url.pathname.slice(1)) });
+    });
+    await page.addInitScript(() => localStorage.setItem('atelier-gribouille:lang', 'fr'));
+    return { ctx, page };
+  };
+  // l'inscription demande un lien de retour marqué, vers l'accueil
+  const a = await open();
+  await a.page.goto('http://accueil.test/');
+  await a.page.locator('a.nav-account').click();
+  await a.page.locator('#acc-modal [data-mode="signup"]').click();
+  await a.page.fill('#accm-email', 'nina@example.org');
+  await a.page.fill('#accm-password', 'Rouge-Soleil-42');
+  await a.page.locator('#accm-submit').click();
+  await expect(a.page.locator('.acc-notice')).toBeVisible();
+  expect(await a.page.evaluate(() => window.__fake.calls.filter((c) => c[0] === 'signup-redirect').map((c) => c[1]))).toEqual(['http://accueil.test/?bienvenue']);
+  // le lien ouvert là où l'on s'est inscrit : connecté
+  await a.page.goto('http://accueil.test/?bienvenue&code=abc');
+  await expect(a.page.locator('.acc-notice h2')).toHaveText('Adresse e-mail confirmée');
+  await expect(a.page.locator('.acc-notice')).toContainText('vous êtes connecté');
+  expect(a.page.url()).not.toContain('bienvenue');
+  await a.page.locator('.acc-notice .btn').click();
+  await expect(a.page.locator('.acc-notice')).toHaveCount(0);
+  await expect(a.page.locator('#acc-modal')).toHaveCount(0);
+  await a.ctx.close();
+  // dans un autre navigateur : l'adresse est confirmée, on se connecte
+  const b = await open();
+  await b.page.goto('http://accueil.test/commandes.html?bienvenue&code=abc');
+  await expect(b.page.locator('.acc-notice h2')).toHaveText('Adresse e-mail confirmée');
+  await expect(b.page.locator('.acc-notice')).toContainText('Connectez-vous');
+  expect(b.page.url()).toBe('http://accueil.test/commandes.html');
+  await b.page.locator('.acc-notice .btn').click();
+  await expect(b.page.locator('#acc-modal')).toBeVisible();
+  await b.ctx.close();
+  // lien déjà servi ou expiré
+  const c = await open();
+  await c.page.goto('http://accueil.test/?bienvenue&error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+  await expect(c.page.locator('.acc-notice h2')).toHaveText('Ce lien n’est plus valable');
+  expect(c.page.url()).toBe('http://accueil.test/');
+  // (une seule fois)
+  await c.page.reload();
+  await expect(c.page.locator('.acc-notice')).toHaveCount(0);
+  await c.ctx.close();
+});
