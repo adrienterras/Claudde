@@ -1043,6 +1043,8 @@
     '✓ Enregistrée sur cet appareil ; elle partira dans votre compte dès que la connexion le permettra.': '✓ Saved on this device; it will go to your account as soon as the connection allows.',
     '✓ Enregistrée dans votre compte ({0}).': '✓ Saved to your account ({0}).',
     '✓ Enregistrée sur cet appareil.': '✓ Saved on this device.',
+    '⚠ Œuvre non enregistrée : la mémoire de ce navigateur est pleine ou bloquée (navigation privée). Gardez cette page ouverte, libérez de la place dans Mes œuvres ou changez de navigateur.': '⚠ Artwork not saved: this browser’s storage is full or blocked (private browsing). Keep this page open, free up space in My artworks or switch browsers.',
+    'L’article n’a pas pu être ajouté : la mémoire de ce navigateur est pleine. Libérez de la place dans Mes œuvres, puis réessayez.': 'The item could not be added: this browser’s storage is full. Free up space in My artworks, then try again.',
     'Cette œuvre a été modifiée sur un autre appareil ({0}, {1}).': 'This artwork was changed on another device ({0}, {1}).',
     'Cette œuvre a été modifiée sur un autre appareil ({0}).': 'This artwork was changed on another device ({0}).',
     'La version la plus récente de votre œuvre est ouverte.': 'The latest version of your artwork is open.',

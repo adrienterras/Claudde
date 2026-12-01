@@ -131,6 +131,19 @@ export async function storageRemove(bucket, paths) {
   if (!paths.length) return;
   await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}`, { method: 'DELETE', headers: serverHeaders(), body: JSON.stringify({ prefixes: paths }) }).catch(() => {});
 }
+// un lien de téléchargement signé (valable « seconds » secondes), avec la clé serveur ; name : le nom du fichier
+// enregistré par le navigateur
+export async function storageSign(bucket, path, seconds, name) {
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${bucket}/${safePath(path)}`, {
+    method: 'POST', headers: serverHeaders(), body: JSON.stringify({ expiresIn: seconds }),
+  });
+  if (!r.ok) throw new Error(`stockage (${r.status}) : ${(await r.text()).slice(0, 200)}`);
+  const j = await r.json();
+  const signed = String((j && (j.signedURL || j.signedUrl)) || '');
+  if (!signed) throw new Error('stockage : lien non signé');
+  const url = /^https?:/.test(signed) ? signed : `${SUPABASE_URL}/storage/v1${signed.startsWith('/') ? '' : '/'}${signed}`;
+  return name ? `${url}${url.includes('?') ? '&' : '?'}download=${encodeURIComponent(name)}` : url;
+}
 // les noms des fichiers d'un dossier du stockage (sans les sous-dossiers), avec la clé serveur
 export async function storageList(bucket, folder) {
   const r = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${bucket}`, {

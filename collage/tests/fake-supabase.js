@@ -98,7 +98,7 @@
       let rows = db.rows.filter((r) => (table === 'order_log' ? isStaff(db.session && db.session.user) : (r.user_id === uid || (table === 'orders' && isStaff(db.session && db.session.user)))) && (r.__table || 'compositions') === table);
       // colonne, ou chemin JSON « meta->>clé » (texte : null si la clé manque ou vaut null)
       const val = (r, k) => { if (!k.includes('->>')) return r[k]; const [col, key] = k.split('->>'); const o = r[col]; return o && o[key] != null ? o[key] : null; };
-      q.filters.forEach(([k, v, op]) => { rows = rows.filter((r) => { const x = val(r, k); return op === 'in' ? v.includes(x) : op === 'is' ? x == v : op === 'not-is' ? x != v : op === 'neq' ? x !== v : x === v; }); });
+      q.filters.forEach(([k, v, op]) => { rows = rows.filter((r) => { const x = val(r, k); return op === 'in' ? v.includes(x) : op === 'not-in' ? !String(v).replace(/[()]/g, '').split(',').includes(x) : op === 'is' ? x == v : op === 'not-is' ? x != v : op === 'neq' ? x !== v : x === v; }); });
       // (comme la clé primaire : une ligne de même identifiant, même dans un autre compte, est refusée)
       if (q.op === 'insert' && q.row && q.row.id && db.rows.some((r) => r.id === q.row.id && (r.__table || 'compositions') === table)) return Promise.resolve({ data: null, error: { code: '23505', message: `duplicate key value violates unique constraint "${table}_pkey"` } });
       if (q.op === 'insert') { const row = Object.assign({ user_id: uid, created_at: new Date().toISOString(), __table: table }, q.row); db.rows.push(row); persist(); return ok([row]); }
@@ -139,10 +139,10 @@
     async createSignedUrl(path) { return printsOk(path) && db.files[PRINTS + path] ? { data: { signedUrl: 'blob:fake/' + path }, error: null } : { data: null, error: { message: 'Object not found' } }; },
     async download(path) { return printsOk(path) && db.files[PRINTS + path] ? { data: new Blob([unb64(db.files[PRINTS + path])]), error: null } : { data: null, error: { message: 'Object not found' } }; },
   };
-  // les fichiers HD préparés d'avance (bucket « fichiers-hd ») : lus par le client de la commande payée et
-  // par l'équipe ; écrits par le serveur seul (ici : window.__fake.hdPut, comme la tâche GitHub)
+  // les fichiers HD préparés d'avance (bucket « fichiers-hd ») : lus directement par l'équipe seule (le client
+  // passe par la fonction fichier-hd) ; écrits par le serveur seul (ici : window.__fake.hdPut, comme la tâche GitHub)
   const HDF = 'fichiers-hd:';
-  const hdfOk = (path) => { const u = db.session && db.session.user; const o = db.rows.find((r) => r.__table === 'orders' && r.id === String(path).split('/')[0]); return !!o && (isStaff(u) || (u && o.user_id === u.id && ['payee', 'en_preparation', 'expediee', 'livree'].includes(o.status))); };
+  const hdfOk = (path) => { const u = db.session && db.session.user; const o = db.rows.find((r) => r.__table === 'orders' && r.id === String(path).split('/')[0]); return !!o && isStaff(u); };
   const hdfiles = {
     async upload() { return { data: null, error: { message: 'new row violates row-level security policy' } }; },
     async list(prefix) {
@@ -309,6 +309,32 @@
         logOrder(o.id, actorOf(u), 'e-mail « fichier HD prêt » renvoyé au client');
         return ok({ mailed: true });
       }
+      // le client : les formats prêts, puis le téléchargement noté avant le lien (comme la fonction « fichier-hd »)
+      if (name === 'fichier-hd' && (body.action === 'fichiers' || body.action === 'telecharger')) {
+        const u = db.session && db.session.user;
+        if (!u) return fnError('connexion requise');
+        Object.assign(db.files, load('fake.files', {}));
+        const o = db.rows.find((r) => r.__table === 'orders' && r.id === body.id);
+        if (!o || o.user_id !== u.id || !['payee', 'en_preparation', 'expediee', 'livree'].includes(o.status) || !(o.items || []).some((it) => it.product === 'hd')) return fnError('commande inconnue');
+        const names = Object.keys(db.files).filter((p) => p.startsWith(HDF + o.id + '/')).map((p) => p.slice(HDF.length + o.id.length + 1));
+        if (body.action === 'fichiers') {
+          const files = {};
+          names.forEach((n) => { const m = /^(\d+)\.(jpg|png|pdf)$/.exec(n); if (m) (files[m[1]] = files[m[1]] || []).push(m[2]); });
+          return ok({ files });
+        }
+        const path = `${o.id}/${Number(body.index) || 0}.${body.format}`;
+        if (!db.files[HDF + path]) return fnError('votre fichier HD n’est pas encore prêt : réessayez dans quelques minutes');
+        if (!o.hd_downloaded_at) {
+          const only = (o.items || []).every((it) => it.product === 'hd' || it.product === 'guide') && o.status === 'payee';
+          o.hd_downloaded_at = new Date().toISOString();
+          if (only) o.status = 'livree';
+          logOrder(o.id, 'le client', only ? 'fichier HD téléchargé par le client : livrée' : 'fichier HD téléchargé par le client');
+          persist();
+        }
+        window.__fake.calls.push(['hd-url', path]);
+        const type = { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' }[body.format] || 'application/octet-stream';
+        return ok({ url: `data:${type};base64,${db.files[HDF + path]}`, status: o.status, hd_downloaded_at: o.hd_downloaded_at });
+      }
       if (name === 'fichier-hd' && body.action === 'relancer') {
         const u = db.session && db.session.user;
         if (!u) return fnError('connexion requise');
@@ -343,7 +369,7 @@
           persist();
           return ok({ order: o, mailed: before !== o.status });
         }
-        if (!admin && (o.items || []).some((it) => it.product === 'guide')) return fnError('le guide de découpe de cette commande vous a déjà été envoyé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
+        if (!admin && (o.items || []).some((it) => it.product === 'guide' || it.product === 'kit')) return fnError('le guide de découpe de cette commande vous a déjà été envoyé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         if (!admin && o.hd_downloaded_at) return fnError('le fichier HD de cette commande a déjà été téléchargé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         if (!(admin ? ['payee', 'en_preparation'] : ['payee']).includes(o.status)) return fnError('cette commande est déjà en préparation : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         o.status = 'annulee'; o.refund = 're_fake'; persist();

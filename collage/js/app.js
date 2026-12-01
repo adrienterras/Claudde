@@ -6312,6 +6312,8 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     if ($('import-pick') && !$('import-pick').hidden) closeModal($('import-pick')); // (des fichiers déposés pendant le choix d'ajout)
     // (l'exemple ouvert ne reçoit pas d'autres dessins : « Commencer une nouvelle œuvre » d'abord)
     if (onlySamples()) { notice(tr('Pour importer vos dessins, commencez une nouvelle œuvre : l’exemple sert seulement à découvrir l’atelier.')); return; }
+    // (aucun type d'œuvre choisi : le tableau imprimé, les originaux n'étant pas encore proposés)
+    if (!MODES.includes(state.mode)) setMode('impression');
     importFiles(files);
   }
   $('file').addEventListener('change', (e) => {
@@ -6958,6 +6960,8 @@ Réponds uniquement avec ce JSON :
   }
 
   let draftTimer = 0, draftBusy = false, draftAgain = false, draftEpoch = 0;
+  // (le dernier enregistrement sur l'appareil a échoué : mémoire du navigateur pleine, navigation privée…)
+  let draftFailed = false;
   function scheduleDraft() {
     if (!state.comp || !state.drawings.length || state.restoring || state.resuming || state.wiping) return;
     clearTimeout(draftTimer);
@@ -7018,8 +7022,9 @@ Réponds uniquement avec ce JSON :
         if (stale.length) { await filesDel(stale).catch(() => {}); stale.forEach((k) => storedKeys.delete(k)); }
         renderSaved();
       }
+      draftFailed = false;
       workStatus();
-    } catch (e) { console.warn('œuvre non enregistrée', e); }
+    } catch (e) { console.warn('œuvre non enregistrée', e); draftFailed = true; workStatus(); }
     finally { draftBusy = false; if (draftAgain) { draftAgain = false; scheduleDraft(); } }
   }
   // l'œuvre affichée est rangée parmi les autres (avant « nouvelle œuvre » ou l'ouverture d'une autre)
@@ -7315,7 +7320,8 @@ Réponds uniquement avec ce JSON :
     if (!here) return;
     const el = $('cloud-sync-status');
     let t;
-    if (state.copyOf) t = tr('Copie : elle rejoindra Mes œuvres dès votre premier changement.');
+    if (draftFailed) t = tr('⚠ Œuvre non enregistrée : la mémoire de ce navigateur est pleine ou bloquée (navigation privée). Gardez cette page ouverte, libérez de la place dans Mes œuvres ou changez de navigateur.');
+    else if (state.copyOf) t = tr('Copie : elle rejoindra Mes œuvres dès votre premier changement.');
     else if (!accountOn()) t = tr('✓ Enregistrée dans ce navigateur, avec Mes œuvres.');
     else if (!signedIn()) t = tr('✓ Enregistrée sur cet appareil. Connectez-vous pour la retrouver sur tous vos appareils.');
     else if (cloudHold && cloudHold.workId === state.workId) t = tr('Une version plus récente de cette œuvre est dans votre compte.');
@@ -7329,7 +7335,7 @@ Réponds uniquement avec ce JSON :
     else if (state.workId && seenOf(state.workId)) t = tr`✓ Enregistrée dans votre compte (${clockText(seenOf(state.workId))}).`;
     else t = tr('✓ Enregistrée sur cet appareil.');
     el.textContent = t;
-    el.classList.toggle('warn', !!(cloudFull && pendingCloud && pendingCloud.workId === state.workId && !seenOf(state.workId)) || !!(cloudFailed && cloudErrorText));
+    el.classList.toggle('warn', draftFailed || !!(cloudFull && pendingCloud && pendingCloud.workId === state.workId && !seenOf(state.workId)) || !!(cloudFailed && cloudErrorText));
     // connecté, l'œuvre n'est que sur l'appareil (ni envoyée, ni en cours, ni à un autre compte) : un bouton l'envoie
     const send = $('cloud-sync-send');
     if (send) send.hidden = !(signedIn() && state.workId && !state.copyOf && !cloudBusy && !seenOf(state.workId) && !ownedElsewhere(state.workId) && !(cloudHold && cloudHold.workId === state.workId));
@@ -9059,7 +9065,7 @@ Réponds uniquement avec ce JSON :
       unit: unitPrice(it),
     }));
   }
-  function saveCart(items) { try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch (e) { /* stockage plein */ } renderCartButton(); }
+  function saveCart(items) { let ok = true; try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch (e) { ok = false; /* stockage plein */ } renderCartButton(); return ok; }
   // images dont le panier a besoin (à ne pas effacer avec le brouillon)
   // (les images des articles et leur guide de découpe : le ménage des fichiers de l'appareil n'y touche pas)
   const cartRefs = () => new Set(loadCart().flatMap((it) => (it.refs || []).concat(it.guideRef ? [it.guideRef] : [])));
@@ -9399,7 +9405,8 @@ Réponds uniquement avec ce JSON :
       it.unit = unitPrice(it);
       const items = loadCart();
       items.push(it);
-      saveCart(items);
+      // (la mémoire du navigateur pleine : rien n'est annoncé comme ajouté)
+      if (!saveCart(items)) { notice(tr('L’article n’a pas pu être ajouté : la mémoire de ce navigateur est pleine. Libérez de la place dans Mes œuvres, puis réessayez.')); return; }
       if (it.guideRef) pendingRefs.delete(it.guideRef); // (désormais gardé par le panier : cartRefs)
       if (window.Account && window.Account.countUsage) window.Account.countUsage('panier');
       window.Atelier.track('Panier', { produit: it.product === 'print' ? `${it.finish} ${it.size}` : it.product });

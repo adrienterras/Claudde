@@ -741,7 +741,8 @@
   // les paiements commencés et abandonnés ; leurs œuvres s'ouvrent comme celles de Toutes les œuvres
   async function ordersAdmin() {
     if (!canDashboard()) return []; // (l'administrateur ou l'équipe : rôle « tableau »)
-    const { data, error } = await withTimeout(client.from('orders').select('*').order('created_at', { ascending: false }).range(0, 149), 45000);
+    // (les paiements abandonnés écartés par la base : ils ne prennent pas la place des commandes payées)
+    const { data, error } = await withTimeout(client.from('orders').select('*').not('status', 'in', '(attente_paiement,abandonnee)').order('created_at', { ascending: false }).range(0, 149), 45000);
     err(error);
     const rows = (data || []).filter((o) => o.status !== 'attente_paiement' && o.status !== 'abandonnee');
     rows.forEach((o) => (o.items || []).forEach((it) => { if (it.compId) adminOpenable.add(it.compId); }));
@@ -828,7 +829,16 @@
   // commande payée et l'équipe lisent) : les fichiers prêts ({ index: [formats] }), un lien pour en
   // télécharger un (signé, 10 minutes), et la relance de la préparation (fonction « fichier-hd »)
   const HD_FILES = 'fichiers-hd';
+  // le client : les formats prêts, puis le téléchargement noté par le serveur avant le lien (fonction
+  // fichier-hd ; le stockage n'est lisible directement que par l'équipe)
   async function ordersHdFiles(orderId) {
+    if (!user || !/^[0-9a-f-]{36}$/.test(String(orderId))) return {};
+    const r = await fnCall('fichier-hd', { id: orderId, action: 'fichiers' });
+    return (r && r.files) || {};
+  }
+  const ordersHdUrl = (orderId, index, format, name) => fnCall('fichier-hd', { id: orderId, action: 'telecharger', index: Number(index) || 0, format, name });
+  // l'équipe : directement dans le stockage
+  async function staffHdFiles(orderId) {
     if (!user || !/^[0-9a-f-]{36}$/.test(String(orderId))) return {};
     const { data, error } = await client.storage.from(HD_FILES).list(orderId);
     if (error) return {};
@@ -836,7 +846,7 @@
     (data || []).forEach((f) => { const m = /^(\d+)\.(jpg|png|pdf)$/.exec(f.name || ''); if (m) (out[m[1]] = out[m[1]] || []).push(m[2]); });
     return out;
   }
-  async function ordersHdUrl(orderId, index, format, name) {
+  async function staffHdUrl(orderId, index, format, name) {
     const { data, error } = await client.storage.from(HD_FILES).createSignedUrl(`${orderId}/${Number(index) || 0}.${format}`, 600, { download: name || true });
     err(error);
     return data.signedUrl;
@@ -980,7 +990,7 @@
     isAdmin, canDashboard, adminList, adminPage: ADMIN_PAGE, mfaState, mfaEnroll, mfaPending, mfaVerify, dashboard,
     limits: { max: WORK_MAX, keepDays: WORK_KEEP_DAYS },
     exports: { list: exportsList, put: exportPut, url: exportUrl, blob: exportBlob, del: exportDel },
-    orders: { checkout: ordersCheckout, list: ordersList, hdDownloaded: ordersHdDownloaded, hdFiles: ordersHdFiles, hdFileUrl: ordersHdUrl, hdRequest: ordersHdRequest, hdResend: ordersHdResend, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },
+    orders: { checkout: ordersCheckout, list: ordersList, hdDownloaded: ordersHdDownloaded, hdFiles: ordersHdFiles, hdFileUrl: ordersHdUrl, staffHdFiles, staffHdFileUrl: staffHdUrl, hdRequest: ordersHdRequest, hdResend: ordersHdResend, thumbs: ordersThumbs, cancel: ordersCancel, invoice: ordersInvoice, admin: ordersAdmin, set: ordersSet, staffThumbs, hdList, hdPut, hdUrl, guideUrl, guideResend, log: orderLog, hdLogged },
     contactEmail: cfg.contactEmail || '',
   };
 })();

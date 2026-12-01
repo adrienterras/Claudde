@@ -51,7 +51,8 @@ Deno.serve(async (req) => {
     });
     const session = await r.json();
     if (!r.ok) {
-      await rest('PATCH', `orders?id=eq.${order.id}`, { status: 'annulee' });
+      // (jamais payée : « abandonnée », pas « annulée et remboursée »)
+      await rest('PATCH', `orders?id=eq.${order.id}`, { status: 'abandonnee' });
       console.error('Stripe', session);
       await journal('erreur', `Stripe refuse la page de paiement : ${(session.error && session.error.message) || r.status}`, order.ref);
       return reply(502, { error: 'la page de paiement n’a pas pu être préparée : réessayez dans un instant' });

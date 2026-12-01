@@ -464,7 +464,7 @@ begin
       -- l'historique des commandes (order_log) : les dernières actions de l'équipe, et les annulations
       'equipe', coalesce((select jsonb_agg(jsonb_build_object('at', l.at, 'actor', l.actor, 'action', l.action, 'ref', l.ref) order by l.at desc) from (
           select g.at, g.actor, g.action, o.ref from public.order_log g join public.orders o on o.id = g.order_id
-          where g.at > now() - interval '30 days' and g.action <> 'payée' order by g.at desc limit 25) l), '[]'::jsonb)
+          where g.at > now() - interval '30 days' and g.action not in ('payée', 'e-mail de confirmation envoyé au client') order by g.at desc limit 25) l), '[]'::jsonb)
     ),
     'activite', jsonb_build_object(
       'comptes', (select jsonb_build_object('total', count(*), 'd7', count(*) filter (where created_at > now() - interval '7 days')) from auth.users),
@@ -653,13 +653,11 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
   values ('fichiers-hd', 'fichiers-hd', false, 524288000, array['image/jpeg', 'image/png', 'application/pdf'])
   on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 drop policy if exists "fichiers-hd: lecture" on storage.objects;
+-- (lecture directe : l'équipe seulement ; le client passe par la fonction fichier-hd, qui note le
+-- téléchargement avant de donner le lien : la commande ne s'annule plus une fois le fichier sorti)
 create policy "fichiers-hd: lecture" on storage.objects
   for select to authenticated
-  using (bucket_id = 'fichiers-hd' and (
-    public.is_staff()
-    or exists (select 1 from public.orders o
-               where o.id::text = (storage.foldername(name))[1] and o.user_id = auth.uid()
-                 and o.status in ('payee', 'en_preparation', 'expediee', 'livree'))));
+  using (bucket_id = 'fichiers-hd' and public.is_staff());
 create or replace function public.order_hd_download(p_order uuid)
 returns jsonb
 language plpgsql

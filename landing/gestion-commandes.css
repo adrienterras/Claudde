@@ -70,3 +70,6 @@
 .gd-consent { margin: 0; font-size: .9rem; }
 .gd-consent.ok { color: #2f6a43; }
 .gd-consent.no { color: #8a3a26; }
+
+/* le résultat de la dernière action, dans la fenêtre de la commande (sous le bouton Fermer) */
+.gd-msg { margin-right: 44px; }

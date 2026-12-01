@@ -51,9 +51,14 @@ Deno.serve(async (req) => {
     // ce qui rouvrirait l'annulation et le remboursement ; la page de l'équipe ne propose que la suivante)
     const at = STEPS.indexOf(order.status), to = STEPS.indexOf(status);
     if (to !== at && to !== at + 1) return reply(409, { error: 'une commande avance d’une étape à la fois, sans revenir en arrière' });
+    // (fichiers HD et guides seulement : rien à préparer ni à expédier, elle passe « livrée » d'elle-même)
+    const digital = (order.items || []).length > 0 && (order.items || []).every((it: any) => it && (it.product === 'hd' || it.product === 'guide'));
+    if (digital && to !== at) return reply(409, { error: 'commande sans colis : rien à préparer ni à expédier, elle passe « Livrée » d’elle-même' });
     const carrier = body.carrier == null ? order.carrier : String(body.carrier).slice(0, 60) || null;
     const tracking = body.tracking == null ? order.tracking : String(body.tracking).trim().slice(0, 80) || null;
-    const [saved] = await rest('PATCH', `orders?id=eq.${id}`, { status, carrier, tracking, updated_at: new Date().toISOString() }, 'return=representation');
+    // (seulement si la commande n'a pas changé entre-temps : une annulation qui se croise l'emporte)
+    const [saved] = (await rest('PATCH', `orders?id=eq.${id}&status=eq.${order.status}`, { status, carrier, tracking, updated_at: new Date().toISOString() }, 'return=representation')) || [];
+    if (!saved) return reply(409, { error: 'la commande vient de changer (annulée ?) : rechargez la page' });
     // l'historique : qui a fait avancer la commande
     const line = statusLine(order, saved);
     if (line) await orderLog(id, admin, line);

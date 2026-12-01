@@ -129,6 +129,14 @@ test.describe('Commandes : calcul côté serveur', () => {
     expect(heavy.text).toContain('trop lourd pour cet e-mail');
     expect(heavy.text).not.toContain('est joint');
     expect(e.customerEmail('payee', guideOrder, null, { guides: 1 }).text).toContain('est joint à cet e-mail');
+    // un guide introuvable au paiement : envoyé à part, sans parler de poids
+    const gone = e.customerEmail('payee', guideOrder, null, { guides: 0, guidesLater: 1, guidesAbsent: true });
+    expect(gone.text).toContain('n’a pas pu être joint à cet e-mail : nous vous l’envoyons à part');
+    expect(gone.text).not.toContain('trop lourd');
+    // un kit : son guide part avec la confirmation, la commande ne s'annule plus en ligne
+    const kitOrder = Object.assign({}, order, { items: [{ product: 'kit', title: 'K', label: 'Kit DIY', qty: 1, unit: 45 }], total_cents: 4500 });
+    expect(e.customerEmail('payee', kitOrder, null, { guides: 1 }).text).toContain('ne s’annule donc plus en ligne');
+    expect(e.customerEmail('payee', kitOrder, null, { guides: 0, guidesLater: 1 }).text).not.toContain('avec cet e-mail : la commande');
     expect(e.customerEmail('payee', order, null, {}).text).toContain('depuis Mes commandes');
     // le libellé du fichier HD dit la bordure blanche choisie
     const c2 = await import(pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'commande.js')).href);

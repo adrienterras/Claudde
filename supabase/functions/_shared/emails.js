@@ -147,7 +147,10 @@ export function customerEmail(status, order, visuals, opts) {
   const guides = status === 'payee' && opts ? Math.max(0, Math.floor(Number(opts.guides) || 0)) : 0;
   // (des guides trop lourds pour être joints : envoyés à part par l'équipe)
   const later = status === 'payee' && opts ? Math.max(0, Math.floor(Number(opts.guidesLater) || 0)) : 0;
-  const LATER_LINE = later > 1 ? 'Vos guides de découpe sont trop lourds pour cet e-mail : nous vous les envoyons à part, très vite.' : 'Votre guide de découpe est trop lourd pour cet e-mail : nous vous l’envoyons à part, très vite.';
+  // (un guide introuvable ou illisible au paiement : envoyé à part par l'équipe, prévenue par le journal)
+  const absent = !!(opts && opts.guidesAbsent);
+  const LATER_LINE = absent ? (later > 1 ? 'Vos guides de découpe n’ont pas pu être joints à cet e-mail : nous vous les envoyons à part, très vite.' : 'Votre guide de découpe n’a pas pu être joint à cet e-mail : nous vous l’envoyons à part, très vite.')
+    : later > 1 ? 'Vos guides de découpe sont trop lourds pour cet e-mail : nous vous les envoyons à part, très vite.' : 'Votre guide de découpe est trop lourd pour cet e-mail : nous vous l’envoyons à part, très vite.';
   const vis = visuals && visuals.map;
   const first = String(nameOf(order) || '').split(' ')[0];
   const hello = first ? `Bonjour ${first},` : 'Bonjour,';
@@ -157,7 +160,7 @@ export function customerEmail(status, order, visuals, opts) {
   const items = Array.isArray(order.items) ? order.items : [];
   // rien à imprimer ni à expédier : fichiers HD et guides seulement
   const digitalOnly = items.length > 0 && items.every((it) => it && (it.product === 'hd' || it.product === 'guide'));
-  const hasGuide = items.some((it) => it && it.product === 'guide');
+  const hasGuide = items.some((it) => it && (it.product === 'guide' || it.product === 'kit')); // (le kit aussi : son guide part avec la confirmation)
   const hasHd = items.some((it) => it && it.product === 'hd');
   // (préparé d'avance par le serveur : hd_requested_at ; sinon, fait dans le navigateur, dans Mes commandes)
   const HD_LINE = order.hd_requested_at
@@ -170,7 +173,7 @@ export function customerEmail(status, order, visuals, opts) {
       cta: [ordersLink(order), hasHd && !order.hd_requested_at ? 'Télécharger mon fichier HD' : 'Voir ma commande'],
     } : {
       subject: `Commande ${order.ref} confirmée`, title: 'Merci pour votre commande !',
-      paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', hasGuide ? 'Votre guide de découpe vous est envoyé avec cet e-mail : la commande ne s’annule donc plus en ligne. Une question ? Répondez simplement à cet e-mail.' : 'Un changement d’avis ? Vous pouvez annuler la commande depuis Mes commandes, tant que nous ne l’avons pas mise en préparation.'],
+      paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', hasGuide ? `Votre guide de découpe vous est envoyé${later ? '' : ' avec cet e-mail'} : la commande ne s’annule donc plus en ligne. Une question ? Répondez simplement à cet e-mail.` : 'Un changement d’avis ? Vous pouvez annuler la commande depuis Mes commandes, tant que nous ne l’avons pas mise en préparation.'],
       cta: [ordersLink(order), 'Suivre ma commande'],
     },
     en_preparation: {

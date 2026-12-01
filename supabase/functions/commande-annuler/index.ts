@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     // le fichier HD acheté déjà téléchargé : contenu numérique fourni, le client n'annule plus (l'équipe, si)
     // le guide de découpe : envoyé au client avec la confirmation, il ne se rend pas ; la commande ne
     // s'annule plus en ligne (l'équipe, si)
-    if (!admin && (order.items || []).some((it: any) => it && it.product === 'guide')) return reply(409, { error: 'le guide de découpe de cette commande vous a déjà été envoyé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art' });
+    if (!admin && (order.items || []).some((it: any) => it && (it.product === 'guide' || it.product === 'kit'))) return reply(409, { error: 'le guide de découpe de cette commande vous a déjà été envoyé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art' });
     if (!admin && order.hd_downloaded_at) return reply(409, { error: 'le fichier HD de cette commande a déjà été téléchargé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art' });
     const allowed = admin ? ['payee', 'en_preparation'] : ['payee'];
     if (!allowed.includes(order.status)) {
@@ -39,7 +39,8 @@ Deno.serve(async (req) => {
     }
     // (le statut d'abord, à condition qu'il n'ait pas changé entre-temps)
     const at = new Date().toISOString();
-    const done = await rest('PATCH', `orders?id=eq.${id}&status=eq.${order.status}`, { status: 'annulee', updated_at: at }, 'return=representation');
+    // (le client : seulement si le fichier HD n'a pas été téléchargé entre-temps)
+    const done = await rest('PATCH', `orders?id=eq.${id}&status=eq.${order.status}${admin ? '' : '&hd_downloaded_at=is.null'}`, { status: 'annulee', updated_at: at }, 'return=representation');
     if (!done || !done.length) return reply(409, { error: 'la commande vient de changer : rechargez la page' });
     // le remboursement, entier
     if (order.payment_intent) {

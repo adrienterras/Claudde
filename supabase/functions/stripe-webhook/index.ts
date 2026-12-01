@@ -37,11 +37,24 @@ async function invoiceOf(session: any): Promise<string | null> {
     return r.ok ? invoiceLink(await r.json()) : null;
   } catch (e) { console.error('facture', e); return null; }
 }
+// la dernière étape du paiement, notée à l'historique : une notification renvoyée par Stripe après une
+// erreur en cours de route reprend la suite (paniers, guides, fichier HD, e-mails) si elle manque
+const CONFIRMED = 'e-mail de confirmation envoyé au client';
 async function paid(session: any) {
   const id = session.metadata && session.metadata.order_id;
   if (!id) return;
   const [order] = (await rest('GET', `orders?id=eq.${id}&select=*`)) || [];
-  if (!order || order.status !== 'attente_paiement') return; // (déjà traitée, ou inconnue)
+  if (!order) return; // (inconnue)
+  if (order.status !== 'attente_paiement') {
+    // (déjà payée par cette même session : la suite est reprise seulement si elle n'a pas abouti, et pas
+    // pendant qu'une première notification la fait encore, dans les 2 premières minutes)
+    if (order.status !== 'payee' || !order.paid_at || Date.now() - Date.parse(order.paid_at) < 120e3) return;
+    if ((session.payment_intent || null) !== (order.payment_intent || null)) return;
+    const done = await rest('GET', `order_log?order_id=eq.${id}&action=eq.${encodeURIComponent(CONFIRMED)}&select=id&limit=1`);
+    if (done && done.length) return;
+    await journal('erreur', 'paiement : la suite reprise après une erreur (paniers, guides, fichier HD, e-mails)', order.ref);
+    return afterPayment(session, order, order.paid_at);
+  }
   const at = new Date().toISOString();
   const shipping = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || null;
   const won = await rest('PATCH', `orders?id=eq.${id}&status=eq.attente_paiement`, {
@@ -54,6 +67,10 @@ async function paid(session: any) {
   // (une notification reçue deux fois, en même temps : seule la première passe, la seconde s'arrête là)
   if (!won || !won.length) return;
   await orderLog(id, null, 'payée', 'le client');
+  await afterPayment(session, order, at);
+}
+async function afterPayment(session: any, order: any, at: string) {
+  const id = order.id;
   // les œuvres commandées : hors du panier, figées, avec la trace de la commande
   const guides: { index: number, bytes: Uint8Array | null }[] = [];
   for (const [index, it] of (order.items || []).entries()) {
@@ -76,14 +93,18 @@ async function paid(session: any) {
   }
   // le fichier HD acheté : sa préparation est lancée tout de suite (GitHub Actions, voir _shared/imprimerie.js) ;
   // sans jeton ou si GitHub refuse, le client peut le faire dans son navigateur depuis Mes commandes
-  if (hdIndexes(order).length) {
+  if (hdIndexes(order).length && !order.hd_requested_at) {
     try {
       if (await dispatchHD(id, Deno.env.get('GITHUB_TOKEN_ACTIONS') || '')) await rest('PATCH', `orders?id=eq.${id}`, { hd_requested_at: new Date().toISOString() });
     } catch (e) { console.error('fichier HD', e); await journal('erreur', `fichier HD : ${errText(e)}`, order.ref); }
   }
+  // les guides attendus mais introuvables (œuvre effacée, fichier manquant ou illisible) : l'équipe est
+  // prévenue, le client aussi (envoyé à part), et la commande n'est pas dite livrée
+  const absent = (order.items || []).filter((it: any, i: number) => it && GUIDE_PRODUCTS.includes(it.product) && !guides.some((g) => g.index === i && g.bytes)).length;
+  if (absent) await journal('erreur', `guide de découpe absent au paiement (${absent}) : à refaire depuis l’atelier (Outils de l’équipe) et à envoyer au client`, order.ref);
   // une commande de guides seulement : rien à préparer ni à expédier, le guide part avec la confirmation ;
   // elle est livrée tout de suite (et ne s'annule plus en ligne : voir commande-annuler)
-  if ((order.items || []).length && (order.items || []).every((it: any) => it && it.product === 'guide')) {
+  if (!absent && (order.items || []).length && (order.items || []).every((it: any) => it && it.product === 'guide')) {
     await rest('PATCH', `orders?id=eq.${id}&status=eq.payee`, { status: 'livree', updated_at: new Date().toISOString() });
     await orderLog(id, null, 'guide envoyé avec la confirmation : livrée', 'l’atelier');
   }
@@ -96,9 +117,10 @@ async function paid(session: any) {
     const attached = guideAttachments(saved, guides);
     const missing = guides.filter((g) => g.bytes).length - attached.length;
     if (missing > 0) await journal('erreur', `guide de découpe trop lourd pour l’e-mail de confirmation (${missing}) : à envoyer à part`, saved.ref);
-    const mail = customerEmail('payee', saved, vis, { invoice: await invoiceOf(session), guides: attached.length, guidesLater: missing });
+    const mail = customerEmail('payee', saved, vis, { invoice: await invoiceOf(session), guides: attached.length, guidesLater: missing + absent, guidesAbsent: absent > 0 });
     if (mail) mail.attachments = (mail.attachments || []).concat(attached);
     await send(customerAddress(saved), mail);
+    await orderLog(id, null, CONFIRMED, 'l’atelier');
     await send(shopAddress(), shopEmail('nouvelle', saved, vis));
   }
 }

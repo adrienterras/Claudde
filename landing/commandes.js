@@ -38,7 +38,8 @@ const STEPS = [['payee', 'Confirmée'], ['en_preparation', 'En préparation'], [
 // une commande sans rien à livrer : fichiers HD et guides seulement (pas de frise de livraison)
 const digitalOnly = (o) => (o.items || []).length > 0 && (o.items || []).every((it) => it.product === 'hd' || it.product === 'guide');
 // le guide de découpe, envoyé avec la confirmation : la commande ne s'annule plus en ligne
-const hasGuide = (o) => (o.items || []).some((it) => it.product === 'guide');
+// (le kit aussi : son guide de découpe part avec la confirmation)
+const hasGuide = (o) => (o.items || []).some((it) => it.product === 'guide' || it.product === 'kit');
 const HD_PAID = ['payee', 'en_preparation', 'expediee', 'livree'];
 const deliveryName = (o) => (o.delivery === 'express' ? t('Chronopost express, à domicile en 24 h') : t('Colissimo, à domicile (2 à 3 jours)'));
 const subtotalOf = (o) => (o.subtotal_cents != null ? o.subtotal_cents : Number(o.total_cents || 0) - Number(o.shipping_cents || 0));
@@ -394,10 +395,12 @@ async function hdServerDownload(o, index, format, b) {
   try {
     const it = o.items[index];
     const name = `${o.ref}-${String(it.title || 'oeuvre').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oeuvre'}-HD.${format}`;
-    const url = await A.orders.hdFileUrl(o.id, index, format, name);
-    // (le lien signé du stockage ; les essais, un fichier en data:)
+    // (le serveur note le téléchargement, puis donne le lien signé du stockage ; les essais, un fichier en data:)
+    const r = await A.orders.hdFileUrl(o.id, index, format, name);
+    const url = r && r.url;
+    if (r && r.hd_downloaded_at) o.hd_downloaded_at = r.hd_downloaded_at;
+    if (r && r.status) o.status = r.status;
     if (!/^https:\/\//.test(String(url || '')) && !/^data:(image\/(jpeg|png)|application\/pdf);base64,/.test(String(url || ''))) throw new Error(t('lien de téléchargement invalide'));
-    await hdNoteDownload(o);
     const a = document.createElement('a');
     a.href = url; a.download = name; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();

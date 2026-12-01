@@ -146,13 +146,13 @@ function renderList() {
     side.className = 'o-side';
     side.innerHTML = `<span class="o-pill s-${esc(o.status)}">${esc(statusLabel(o))}</span><span class="o-total">${esc(euros(o.total_cents))}</span><span class="o-see">Ouvrir ›</span>`;
     b.append(row, main, side);
-    b.addEventListener('click', () => openDetail(o.ref));
+    b.addEventListener('click', () => { $('gd-msg').hidden = true; openDetail(o.ref); });
     li.appendChild(b);
     list.appendChild(li);
   });
 }
 
-function closeDetail() { $('gc-detail').hidden = true; document.body.style.overflow = ''; openRef = null; }
+function closeDetail() { $('gc-detail').hidden = true; document.body.style.overflow = ''; openRef = null; $('gd-msg').hidden = true; }
 function openDetail(ref) {
   const o = orders.find((x) => x.ref === ref);
   if (!o) return;
@@ -296,6 +296,8 @@ function openDetail(ref) {
   if (form) form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!actions) return;
+    // (un numéro de suivi fait d'espaces seulement : refusé, comme un champ vide)
+    if (form.tracking && !form.tracking.value.replace(/\s+/g, '')) { form.tracking.value = ''; form.tracking.reportValidity(); return; }
     // (le serveur enregistre, puis prévient le client par e-mail)
     const idle = busyBtn(form.querySelector('[type="submit"]'), 'Enregistrement et e-mail au client…');
     try {
@@ -413,7 +415,8 @@ $('gc-q').addEventListener('input', () => { query = $('gc-q').value.trim(); rend
 window.GestionCommandes = { render, open: openDetail, setActions: (a, cb) => { actions = a; onDone = cb; } };
 
 // ---------- l'accès et le chargement (commun aux pages de l'équipe : equipe.js) ----------
-const doneMsg = (text, err) => { const el = $('gc-done'); el.textContent = text || ''; el.hidden = !text; el.classList.toggle('err', !!err); };
+// (dans la page, et dans la fenêtre de la commande si elle est ouverte : sinon le message serait caché derrière)
+const doneMsg = (text, err) => ['gc-done', 'gd-msg'].forEach((k) => { const el = $(k); el.textContent = text || ''; el.hidden = !text || (k === 'gd-msg' && $('gc-detail').hidden); el.classList.toggle('err', !!err); if (k === 'gd-msg' && !el.hidden) el.scrollIntoView({ block: 'nearest' }); });
 const { staffPage } = await import(`./equipe.js${V}`);
 let firstLoad = true;
 const page = staffPage({
@@ -433,8 +436,8 @@ const page = staffPage({
       hdUrl: (id, i, name) => A.orders.hdUrl(id, i, name),
       guideUrl: (id, i, name) => A.orders.guideUrl(id, i, name),
       guideResend: (id) => A.orders.guideResend(id),
-      hdFiles: (id) => A.orders.hdFiles(id),
-      hdFileUrl: (id, i, f, name) => A.orders.hdFileUrl(id, i, f, name),
+      hdFiles: (id) => A.orders.staffHdFiles(id),
+      hdFileUrl: (id, i, f, name) => A.orders.staffHdFileUrl(id, i, f, name),
       hdResend: (id) => A.orders.hdResend(id),
       hdRequest: (id) => A.orders.hdRequest(id),
     }, (text, err) => { hdFiles.clear(); doneMsg(text, err); if (!err) page.reload(); });

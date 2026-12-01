@@ -235,7 +235,7 @@ function sante(s, v) {
     return `<li class="tb-deploy"><details><summary>${head}</summary><div class="tb-deploy-body">${body}</div></details></li>`;
   }).join('') || `<li class="empty">${esc(s.deployError ? `Mises en ligne illisibles (${s.deployError}).` : 'Aucune mise en ligne lue.')}</li>`;
   const errs = (s.erreurs || []).slice(0, 6).map((e) => `<li><span>${esc(e.message)}</span><span class="num">${esc(e.fn)}</span><small>${esc(when(e.at))}</small></li>`).join('') || '<li class="empty">Aucune erreur ces 7 derniers jours.</li>';
-  const mails = (s.emails || []).slice(0, 6).map((e) => `<li><span>${esc(e.what)}</span><span class="num">${esc(e.ref || '')}</span><small>${esc(when(e.at))} · ${esc(e.reason || '')}</small></li>`).join('') || '<li class="empty">Tous les e-mails sont partis.</li>';
+  const mails = (s.emails || []).slice(0, 6).map((e) => `<li><span>${esc(e.what)}</span><span class="num">${esc(e.ref || '')}</span><small>${esc(when(e.at))}${e.reason ? ` · ${esc(e.reason)}` : ''}</small></li>`).join('') || '<li class="empty">Tous les e-mails sont partis.</li>';
   const svc = s.services || {};
   // (une fois par jour : les fichiers qu'aucune œuvre, commande ni export n'utilise plus, inchangés depuis 7 jours)
   const nt = s.nettoyage;

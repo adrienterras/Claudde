@@ -917,8 +917,10 @@ test.describe('Comptes utilisateurs', () => {
     const after = await page.evaluate((id) => window.__fake.db.rows.find((r) => r.id === id), order.id);
     expect(after.status).toBe('livree');
     await expect(d.locator('.od-cancel')).toHaveCount(0);
-    // (le client voit ses trois fichiers rangés)
-    expect(await page.evaluate(async (id) => (await window.supabase.createClient().storage.from('fichiers-hd').list(id)).data.length, order.id)).toBe(3);
+    // (le client voit ses trois fichiers par le serveur, jamais directement dans le stockage : aucun fichier
+    // ne sort sans que le téléchargement soit noté)
+    expect(await page.evaluate(async (id) => ((await window.Account.orders.hdFiles(id))[0] || []).slice().sort(), order.id)).toEqual(['jpg', 'pdf', 'png']);
+    expect(await page.evaluate(async (id) => (await window.supabase.createClient().storage.from('fichiers-hd').list(id)).data.length, order.id)).toBe(0);
     // l'équipe : rien à préparer ni à expédier ; l'état du fichier, un lien par format, l'e-mail « prêt » renvoyé
     await page.goto('index.html');
     await page.waitForFunction(() => window.AtelierGribouille && window.Account && window.Account.enabled);
@@ -947,6 +949,9 @@ test.describe('Comptes utilisateurs', () => {
     await expect(gd.locator('[data-hdf]')).toHaveText(['JPEG', 'PNG', 'PDF'], { timeout: 30000 });
     await gd.locator('[data-hd-resend]').click();
     await expect(page.locator('#gc-done')).toContainText('e-mail « Votre fichier HD est prêt » renvoyé');
+    // (le résultat se lit dans la fenêtre de la commande, ouverte par-dessus la page)
+    await expect(page.locator('#gd-msg')).toBeVisible();
+    await expect(page.locator('#gd-msg')).toContainText('e-mail « Votre fichier HD est prêt » renvoyé');
     expect(await page.evaluate(() => (window.__fake.mails || []).filter((m) => m[0] === 'fichier_hd').length)).toBe(1);
   });
 
