@@ -1465,6 +1465,7 @@ test.describe('Comptes utilisateurs', () => {
   test('panier partagé par compte : les articles vivent dans le compte et reviennent sur un autre appareil', async ({ acc }) => {
     const { page } = acc;
     await signUpAndIn(page, 'panier@example.org', 'Vert-Prairie-12', 'Pan');
+    await require('./helpers').collageMode(page);
     await page.setInputFiles('#file', ['page-cutout.png', 'page-two.png'].map(fixture));
     await page.waitForFunction(() => AtelierGribouille.state.drawings.length >= 2 && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
     await page.evaluate(() => { AtelierGribouille.setMode('impression'); AtelierGribouille.regenerate(); });

@@ -33,6 +33,7 @@ test.describe('langues', () => {
     await noAccounts(page);
     await page.goto('index.html?lang=en');
     await page.waitForFunction(() => window.AtelierGribouille && window.Extract && window.Compose);
+    await require('./helpers').collageMode(page);
     await page.setInputFiles('#file', [fixture('page-cutout.png'), fixture('page-texture.png'), fixture('page-two.png')]);
     await page.waitForFunction(() => AtelierGribouille.state.drawings.length >= 3 && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
     // parcourt les propositions, ouvre un dessin et change de toile pour déclencher les textes dynamiques

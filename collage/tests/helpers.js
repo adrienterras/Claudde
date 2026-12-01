@@ -20,6 +20,9 @@ const test = base.extend({
       errors,
       // importe des images ou PDF du dossier fixtures et attend la fin de l'analyse
       async import(names, expected) {
+        // (sans type d'œuvre choisi, l'atelier part sur le tableau imprimé ; ces tests portent sur le
+        // collage des originaux, sauf choix explicite avant l'import)
+        await page.evaluate(() => { if (!['impression', 'toile'].includes(AtelierGribouille.state.mode)) AtelierGribouille.setMode('toile'); });
         await page.setInputFiles('#file', names.map(fixture));
         const n = expected || names.length;
         await page.waitForFunction((n) => AtelierGribouille.state.drawings.length >= n && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, n, { timeout: 120000 });
@@ -47,4 +50,11 @@ const test = base.extend({
 // avant d'agir dans Exporter, Mes compositions ou Importer, on ouvre l'étape par son titre
 const openStep = (page, id) => page.evaluate((id) => { const s = document.getElementById(id); if (s && s.classList.contains('collapsed')) s.querySelector(':scope > h2').click(); }, id);
 
-module.exports = { test, expect, fixture, FIXTURES, openStep };
+// sans type d'œuvre choisi, l'atelier part sur le tableau imprimé : les tests du collage des originaux le
+// choisissent avant d'importer
+async function collageMode(page) {
+  await page.waitForFunction(() => window.AtelierGribouille && window.AtelierGribouille.setMode);
+  await page.evaluate(() => { if (!['impression', 'toile'].includes(AtelierGribouille.state.mode)) AtelierGribouille.setMode('toile'); });
+}
+
+module.exports = { test, expect, fixture, FIXTURES, openStep, collageMode };

@@ -355,6 +355,7 @@ test.describe('Interface', () => {
     expect(await page.evaluate(() => [...document.querySelectorAll('aside section.step')].filter((s) => !s.hidden).map((s) => (s.querySelector('.num') || {}).textContent || s.id))).toEqual(['saved-section', '01']);
     await expect(page.locator('#toolbar')).toBeHidden();
     const { fixture } = require('./helpers');
+    await require('./helpers').collageMode(page);
     await page.setInputFiles('#file', [fixture('page-cutout.png'), fixture('page-two.png')]);
     await page.waitForFunction(() => AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
     // juste après l'import : l'onglet Tailles, tiroir déplié en grand
@@ -640,6 +641,7 @@ test.describe('Téléphone, tiroir agrandi', () => {
     await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };" }));
     await page.goto('index.html');
     await page.waitForFunction(() => window.AtelierGribouille);
+    await require('./helpers').collageMode(page);
     await page.setInputFiles('#file', [fixture('page-cutout.png'), fixture('page-two.png')]);
     await page.waitForFunction(() => AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
     await page.locator('#sheet-tabs [data-tab="drawings-section"]').click();
@@ -669,6 +671,7 @@ test.describe('Fiche d’un dessin sur téléphone', () => {
     await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };" }));
     await page.goto('index.html');
     await page.waitForFunction(() => window.AtelierGribouille);
+    await require('./helpers').collageMode(page);
     await page.setInputFiles('#file', [fixture('page-cutout.png'), fixture('page-two.png'), fixture('page-texture.png')]);
     await page.waitForFunction(() => AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
     await page.locator('#sheet-tabs [data-tab="drawings-section"]').click();
@@ -1133,6 +1136,7 @@ test.describe('Luminosité, contraste et saturation', () => {
     const ref = [200, 100, 50], k = 1.5, m = [[0.213 + 0.787 * k, 0.715 - 0.715 * k, 0.072 - 0.072 * k], [0.213 - 0.213 * k, 0.715 + 0.285 * k, 0.072 - 0.072 * k], [0.213 - 0.213 * k, 0.715 - 0.715 * k, 0.072 + 0.928 * k]];
     m.forEach((row, i) => expect(Math.abs(sat[i] - Math.min(255, Math.max(0, row[0] * ref[0] + row[1] * ref[1] + row[2] * ref[2])))).toBeLessThanOrEqual(1));
 
+    await require('./helpers').collageMode(page);
     await page.setInputFiles('#file', [fixture('page-cutout.png'), fixture('page-two.png')]);
     await page.waitForFunction(() => AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
     await page.locator('#drawings-section > h2').click();
@@ -1376,6 +1380,7 @@ test.describe('Panier', () => {
     await page.waitForFunction(() => window.AtelierGribouille);
     await expect(page.locator('.cart-btn-desk')).toBeHidden(); // panier vide : pas de bouton
     await expect(page.locator('.order-cta-desk')).toBeHidden(); // ni de « Commander » sans œuvre
+    await require('./helpers').collageMode(page);
     await page.setInputFiles('#file', [fixture('page-cutout.png'), fixture('page-two.png')]);
     await page.waitForFunction(() => AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
     const euros = (t) => Number(t.replace(/[^\d,]/g, '').replace(',', '.'));

@@ -59,6 +59,7 @@ test.describe('Politique de sécurité du contenu', () => {
     await page.goto('index.html');
     await page.waitForFunction(() => window.AtelierGribouille);
     // import d'un PDF (pdf.js et son worker) et d'une image
+    await require('./helpers').collageMode(page);
     await page.setInputFiles('#file', [fixture('two-pages.pdf'), fixture('page-cutout.png')]);
     await page.waitForFunction(() => AtelierGribouille.state.drawings.length >= 3 && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
     // export PDF (jsPDF) puis guide de création

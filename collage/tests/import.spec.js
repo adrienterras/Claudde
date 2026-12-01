@@ -1,6 +1,14 @@
-const { test, expect } = require('./helpers');
+const { test, expect, fixture } = require('./helpers');
 
 test.describe('Import des scans', () => {
+  test('sans type d’œuvre choisi, l’import part sur le tableau imprimé (les originaux ne sont pas encore proposés)', async ({ app }) => {
+    const { page } = app;
+    expect(await page.evaluate(() => AtelierGribouille.state.mode || null)).toBe(null);
+    await page.setInputFiles('#file', [fixture('page-cutout.png')]);
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length >= 1 && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    expect(await page.evaluate(() => AtelierGribouille.state.mode)).toBe('impression');
+    await expect(page.locator('body')).toHaveClass(/mode-impression/);
+  });
   test('images : chaque page est classée et les sections s’ouvrent', async ({ app }) => {
     await app.import(['page-cutout.png', 'page-two.png', 'page-texture.png', 'page-pale.png', 'photo-wood.png']);
     const ds = await app.drawings();
