@@ -1653,6 +1653,38 @@ test.describe('Comptes utilisateurs', () => {
     expect(await page.evaluate((files) => files.every((f) => !!window.__fake.db.files[f]), files)).toBe(true);
   });
 
+  test('œuvre faite avant de se connecter, ajoutée au panier aussitôt connecté : l’œuvre part d’abord, l’article reprend ses fichiers (rien n’est envoyé deux fois)', async ({ acc }) => {
+    test.setTimeout(240000);
+    const { page } = acc;
+    await page.setInputFiles('#file', ['page-cutout.png', 'page-two.png'].map(fixture));
+    await page.waitForFunction(() => AtelierGribouille.state.drawings.length >= 2 && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    await waitDraft(page, 3);
+    // (la page rechargée : l'œuvre rouverte n'attend plus de partir, comme après être revenu sur l'atelier)
+    await page.reload();
+    await page.waitForFunction(() => window.AtelierGribouille && AtelierGribouille.state.comp && AtelierGribouille.state.drawings.length >= 2, null, { timeout: 120000 });
+    const workId = await page.evaluate(() => AtelierGribouille.state.workId);
+    await signUpAndIn(page, 'aussitot@example.org', 'Rouge-Soleil-42', 'Aussitôt');
+    // tout de suite (avant l'enregistrement habituel de l'œuvre) : ajouter au panier
+    await page.evaluate(() => AtelierGribouille.setMode('impression'));
+    await openStep(page, 'export-section');
+    await page.locator('#add-cart').click();
+    await page.locator('#cart-add [data-finish="papier"]').click();
+    await page.locator('#cart-add-ok').click();
+    await expect.poll(() => page.evaluate(() => window.__fake.db.rows.filter((r) => r.meta && r.meta.cart).length), { timeout: 90000 }).toBe(1);
+    await expect(page.locator('#cart .cart-status')).toBeHidden({ timeout: 90000 });
+    const res = await page.evaluate((workId) => {
+      const cart = window.__fake.db.rows.find((r) => r.meta && r.meta.cart);
+      const up = window.__fake.calls.filter((c) => c[0] === 'upload');
+      const photos = up.filter((c) => c[1].split('/')[1] === workId && /\.jpg$/.test(c[1]) && !/-page\.jpg$/.test(c[1])).map((c) => c[1]);
+      return { work: window.__fake.db.rows.some((r) => r.id === workId), fromWork: cart.meta.fromWork === workId, cartUploads: up.filter((c) => c[1].split('/')[1] === cart.id).length, photos: photos.length, unique: new Set(photos).size };
+    }, workId);
+    expect(res.work).toBe(true);
+    expect(res.fromWork).toBe(true);
+    expect(res.cartUploads).toBe(0);
+    expect(res.photos).toBe(res.unique); // (chaque photo une seule fois)
+    expect(res.photos).toBeGreaterThan(0);
+  });
+
   test('fichiers partagés entre une œuvre et son article du panier : gardés tant que l’un s’en sert ; un fichier manquant est envoyé pour l’article', async ({ acc }) => {
     test.setTimeout(180000);
     const { page } = acc;

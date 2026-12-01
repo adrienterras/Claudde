@@ -367,7 +367,9 @@
   // Envoi des fichiers d'une composition : quatre à la fois (une œuvre de 25 dessins, c'est des dizaines
   // de fichiers : un par un en 4G, plusieurs minutes), chacun abandonné après 2 minutes sans réponse
   // (réseau mobile qui décroche : une erreur, qu'on peut relancer, plutôt qu'une attente sans fin)
-  const UPLOAD_PARALLEL = 4, UPLOAD_TIMEOUT = 120000;
+  // (plusieurs fichiers à la fois : 6 sur ordinateur, 4 sur téléphone, dont la mémoire ne garde que
+  // quelques photos à la fois)
+  const UPLOAD_PARALLEL = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 4 : 6, UPLOAD_TIMEOUT = 120000;
   const withTimeout = (p, ms) => new Promise((res, rej) => {
     const t = setTimeout(() => rej(new Error(tr('pas de réponse du serveur : vérifiez la connexion et réessayez'))), ms);
     p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });

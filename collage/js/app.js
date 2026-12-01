@@ -7021,7 +7021,8 @@ Réponds uniquement avec ce JSON :
       // la copie rangée de cette même œuvre ne sert plus : elle est le brouillon
       if (!prev || moved) dbDel(state.workId).catch(() => {});
       if (changed) {
-        pendingCloud = rec; scheduleCloudSync();
+        // (une œuvre encore jamais allée dans le compte part tout de suite ; ensuite, au délai habituel)
+        pendingCloud = rec; scheduleCloudSync(seenOf(rec.workId) ? undefined : CLOUD_FIRST);
         // images de dessins retirés depuis : effacées (d'après le magasin lui-même)
         const used = await usedRefs();
         const stale = (await filesKeys().catch(() => [])).filter((k) => !used.has(k));
@@ -7309,6 +7310,7 @@ Réponds uniquement avec ce JSON :
   let cloudHold = null; // { workId, date, device } : une version plus récente dans le compte, pas encore tranchée
   let cloudWorks = null; // la dernière liste lue du compte
   const CLOUD_DELAY = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 6000 : 15000;
+  const CLOUD_FIRST = 1000; // une œuvre pas encore dans le compte : son premier envoi
   const CLOUD_RETRY = 30000; // nouvel essai après un envoi manqué
   const CLOUD_FRESH = 30000; // la liste du compte est relue si sa dernière lecture est plus ancienne
   let lastCloudRead = 0;
@@ -7427,9 +7429,30 @@ Réponds uniquement avec ce JSON :
   // une fois l'œuvre donnée partie, refusée ou en échec
   let cloudProgress = null; // (rec, n, total) : où en est l'envoi d'une œuvre (le panier l'affiche)
   async function sendNow(rec) {
-    for (let i = 0; i < 600 && cloudBusy; i++) await new Promise((r) => setTimeout(r, 100));
+    // (l'envoi en cours peut être long, une grande œuvre la première fois : on l'attend jusqu'à 10 minutes,
+    // plutôt que d'envoyer une seconde fois les mêmes fichiers à côté)
+    for (let i = 0; i < 6000 && cloudBusy; i++) await new Promise((r) => setTimeout(r, 100));
     if (seenOf(rec.workId)) return;
     await syncCloud();
+  }
+  // L'œuvre affichée part tout de suite dans le compte si elle n'y est pas encore (juste après la
+  // connexion, son enregistrement n'est peut-être pas encore passé) : à l'ouverture de « Ajouter au
+  // panier », et avant l'envoi de l'article, qui reprend alors ses fichiers au lieu de les renvoyer
+  let workKick = null;
+  const queuedWork = (id) => ((pendingCloud && pendingCloud.workId === id) ? pendingCloud : cloudQueue.find((r) => r.workId === id));
+  function sendWorkNow() {
+    if (!signedIn() || !state.workId || state.copyOf || seenOf(state.workId)) return Promise.resolve();
+    if (!workKick) {
+      const id = state.workId;
+      const idle = async () => { for (let i = 0; i < 100 && draftBusy; i++) await new Promise((r) => setTimeout(r, 100)); };
+      workKick = (async () => {
+        await idle();
+        if (!queuedWork(id) && id === state.workId) { clearTimeout(draftTimer); state.workPrint = null; await saveDraft(); await idle(); }
+        const rec = queuedWork(id);
+        if (rec) await sendNow(rec);
+      })().catch((e) => console.warn('œuvre non envoyée dans le compte', e)).finally(() => { workKick = null; });
+    }
+    return workKick;
   }
   async function dropLegacyDraft() {
     state.workLegacy = false;
@@ -9408,6 +9431,8 @@ Réponds uniquement avec ce JSON :
     $('cart-add-view').hidden = !n;
     $('cart-add-view').textContent = tr`Voir mon panier (${n})`;
     if (!comp) return;
+    // (l'œuvre part dans le compte pendant qu'on choisit le format : l'article n'aura presque rien à envoyer)
+    if (!(opts && opts.reorder)) sendWorkNow();
     const again = (opts && opts.reorder) || null;
     // (recommander une œuvre, depuis Mes commandes : l'œuvre telle quelle ; seuls la taille, l'encadrement,
     // la bordure blanche et le passe-partout se choisissent — voir reorderFromUrl)
@@ -9717,14 +9742,17 @@ Réponds uniquement avec ce JSON :
       // elle n'est jamais pleine tant que l'envoi n'est pas fini)
       // l'œuvre d'où vient l'article n'est pas encore (toute) dans le compte : elle y part d'abord, tout de
       // suite ; l'article reprend ensuite ses fichiers tels quels, sans les envoyer une seconde fois
-      if (it.workId && signedIn() && !seenOf(it.workId)) {
-        const work = (pendingCloud && pendingCloud.workId === it.workId) ? pendingCloud : cloudQueue.find((r) => r.workId === it.workId);
-        if (work) {
-          const keep = tr`Enregistrement de « ${it.title} » dans votre compte…`;
-          say(keep, 'busy');
-          cloudProgress = (r, n, total) => { if (r === work && total) say(tr`Enregistrement de « ${it.title} » dans votre compte : ${n} / ${total} dessins…`, 0.9 * (n / total)); };
-          try { await sendNow(work); } finally { cloudProgress = null; }
-        }
+      // (juste après la connexion, l'œuvre affichée n'est peut-être pas encore prête à partir : elle l'est
+      // tout de suite, et part la première)
+      if (it.workId && signedIn() && !seenOf(it.workId) && (queuedWork(it.workId) || it.workId === state.workId)) {
+        const keep = tr`Enregistrement de « ${it.title} » dans votre compte…`;
+        say(keep, 'busy');
+        cloudProgress = (r, n, total) => { if (r.workId === it.workId && total) say(tr`Enregistrement de « ${it.title} » dans votre compte : ${n} / ${total} dessins…`, 0.9 * (n / total)); };
+        try {
+          if (!queuedWork(it.workId) && it.workId === state.workId) await sendWorkNow();
+          const work = queuedWork(it.workId);
+          if (work) await sendNow(work);
+        } finally { cloudProgress = null; }
       }
       // (la barre : l'œuvre déjà dans le compte, il ne reste presque rien ; sinon la préparation jusqu'à
       // 30 %, puis l'envoi des fichiers)
