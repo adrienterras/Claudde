@@ -1,11 +1,11 @@
 // Fonction « partage » : recevoir une œuvre partagée par un lien (atelier/?partage=…).
 // - « creer » (le propriétaire, connecté) : le lien de son œuvre — le jeton est tiré par le serveur, unique
-//   (index de la base), valable 30 jours ; celui en cours resservi s'il vaut encore plus d'un jour ;
+//   (index de la base), valable 7 jours ; celui en cours resservi s'il vaut encore plus d'un jour ;
 // - « voir » (sans compte) : le nom, la vignette et le prénom de celui qui partage, pour l'accueil du lien ;
 // - « recevoir » (compte connecté) : une copie de l'œuvre dans le compte de la personne — ses fichiers
 //   copiés sur le serveur dans son dossier, une nouvelle fiche à elle. Un deuxième « recevoir » rend la
 //   même copie ; celui qui a partagé retrouve sa propre œuvre.
-// Le lien est dans la fiche de l'œuvre (meta.share, écrit ici) : valable 30 jours au plus, désactivable.
+// Le lien est dans la fiche de l'œuvre (meta.share, écrit ici) : valable 7 jours au plus, désactivable.
 // Recevoir n'est possible que dans la limite de place du compte (3 Go, 5 000 fichiers, comme ses propres
 // envois) et 10 fois par heure. La clé serveur ne sert qu'ici, jamais dans le navigateur.
 import { ORIGINS } from '../_shared/commande.js';

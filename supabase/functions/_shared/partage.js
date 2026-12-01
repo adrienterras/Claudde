@@ -6,7 +6,7 @@
  * dans son compte (ses fichiers copiés dans son dossier) : elle la modifie librement, l'œuvre d'origine
  * ne change pas. Elle garde la trace du lien (meta.sharedFrom) : un deuxième clic rouvre la même copie.
  */
-export const SHARE_DAYS = 30;
+export const SHARE_DAYS = 7;
 export const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const DAY = 86400e3;
 

@@ -1423,7 +1423,7 @@ test.describe('Panier', () => {
     await expect(page.locator('#cart .cart-item').nth(1)).toContainText(/Fichier HD (40 × 50|50 × 40) cm, avec une bordure blanche de 3 cm/);
     // le fichier HD s'achète en un seul exemplaire : pas de quantité
     await expect(page.locator('#cart .cart-item').nth(1).locator('.cart-qty')).toHaveCount(0);
-    expect(euros(await page.locator('#cart .cart-total b').textContent())).toBeCloseTo(258 + 29, 2);
+    expect(euros(await page.locator('#cart .cart-total b').textContent()) - euros((await page.locator('#cart .cart-ship:not([hidden]) b').allTextContents())[0] || '0')).toBeCloseTo(258 + 29, 2); // (la livraison comptée à part)
     await expect(page.locator('.cart-btn-desk .cart-count')).toHaveText('3');
     // sur ordinateur : « Panier » en haut à droite de la zone d'édition, « Commander » reste en bas
     const [cb, st, oc] = await Promise.all([page.locator('.cart-btn-desk').boundingBox(), page.locator('.stage').boundingBox(), page.locator('.order-cta-desk').boundingBox()]);
@@ -1432,10 +1432,10 @@ test.describe('Panier', () => {
     expect(oc.y).toBeGreaterThan(st.y + st.height / 2);
     // quantité −, puis retirer le fichier HD
     await page.locator('#cart .cart-item').first().locator('[data-qty="-1"]').click();
-    expect(euros(await page.locator('#cart .cart-total b').textContent())).toBeCloseTo(129 + 29, 2);
+    expect(euros(await page.locator('#cart .cart-total b').textContent()) - euros((await page.locator('#cart .cart-ship:not([hidden]) b').allTextContents())[0] || '0')).toBeCloseTo(129 + 29, 2); // (la livraison comptée à part)
     await page.locator('#cart .cart-item').nth(1).locator('[data-remove]').click();
     await expect(page.locator('#cart .cart-item')).toHaveCount(1);
-    expect(euros(await page.locator('#cart .cart-total b').textContent())).toBe(129);
+    expect(euros(await page.locator('#cart .cart-total b').textContent()) - euros((await page.locator('#cart .cart-ship:not([hidden]) b').allTextContents())[0] || '0')).toBe(129); // (la livraison comptée à part)
     await page.locator('#cart [data-close]').first().click();
     await expect(page.locator('#cart')).toBeHidden();
     // avec des articles, « Commander » ouvre toujours le choix du produit ; un lien mène au panier
@@ -1474,13 +1474,26 @@ test.describe('Panier', () => {
     await page.locator('#cart-consent-field').click();
     await expect(consent).toBeChecked();
     // l'accord est gardé avec la commande
+    // (la livraison à domicile est comptée dans le total, même sans paiement en ligne)
+    const ship = euros(await page.locator('#cart .cart-ship b').textContent());
+    expect(ship).toBeGreaterThan(0);
+    await expect(page.locator('#cart .cart-note')).toContainText('livraison à domicile comprise');
     await page.locator('#cart-order').click();
     await expect(page.locator('#cart .cart-status')).toContainText('prête');
+    // le récapitulatif part par la messagerie : le panier reste tel quel tant que l'envoi n'est pas confirmé
+    // (sans messagerie sur l'appareil, il se copie)
+    await expect(page.locator('#cart-mail')).toBeVisible();
+    await expect(page.locator('#cart-order')).toBeHidden();
+    await expect(page.locator('#cart .cart-item')).toHaveCount(1);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('atelier-gribouille:commandes') || '[]'))).toHaveLength(0);
+    await page.locator('#cart-mail-sent').click();
+    await expect(page.locator('#cart .cart-status')).toContainText('Merci ! Commande');
+    await expect(page.locator('#cart-mail')).toBeHidden();
     const orders = await page.evaluate(() => JSON.parse(localStorage.getItem('atelier-gribouille:commandes') || '[]'));
     expect(orders).toHaveLength(1);
     expect(orders[0].consent).toBe(true);
     await expect(consent).not.toBeChecked(); // (redemandé à la prochaine commande)
-    expect(orders[0].total).toBe(129);
+    expect(orders[0].total).toBeCloseTo(129 + ship, 2);
     expect(orders[0].ref).toMatch(/^AG-\d{6}-[A-Z0-9]{4}$/);
     await expect(page.locator('.cart-btn-desk')).toBeHidden();
     expect(errors).toEqual([]);
@@ -1509,7 +1522,7 @@ test.describe('Panier relu du navigateur', () => {
     await page.locator('.cart-btn-desk').click();
     await expect(page.locator('#cart .cart-item')).toHaveCount(1);
     await expect(page.locator('#cart .cart-item b').first()).toHaveText('<img src=x onerror=alert(1)>'); // affiché comme du texte
-    expect(Number((await page.locator('#cart .cart-total b').textContent()).replace(/[^\d,]/g, '').replace(',', '.'))).toBe(129);
+    { const num = (t) => Number(String(t).replace(/[^\d,]/g, '').replace(',', '.')); expect(num(await page.locator('#cart .cart-total b').textContent()) - num((await page.locator('#cart .cart-ship:not([hidden]) b').allTextContents())[0] || '0')).toBe(129); } // (la livraison comptée à part)
     expect(await page.locator('#cart .cart-item img').getAttribute('src')).toBe('');
     expect(errors).toEqual([]);
   });

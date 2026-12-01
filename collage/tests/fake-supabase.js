@@ -266,7 +266,7 @@
         const cur = w.meta && w.meta.share;
         if (cur && new Date(cur.expires).getTime() > Date.now() + 864e5) return ok({ token: cur.token, expires: cur.expires });
         const b = crypto.getRandomValues(new Uint8Array(18));
-        const share = { token: btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), at: new Date().toISOString(), expires: new Date(Date.now() + 30 * 864e5).toISOString() };
+        const share = { token: btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), at: new Date().toISOString(), expires: new Date(Date.now() + 7 * 864e5).toISOString() };
         w.meta = Object.assign({}, w.meta, { share });
         persist();
         return ok({ token: share.token, expires: share.expires });
@@ -360,14 +360,16 @@
             logOrder(o.id, actorOf(u), 'guide de découpe renvoyé au client');
             return ok({ mailed: true });
           }
-          const before = o.status;
+          const before = o.status, track0 = [o.carrier, o.tracking].join(' ');
           Object.assign(o, { status: body.status || o.status, carrier: body.carrier == null ? o.carrier : body.carrier, tracking: body.tracking == null ? o.tracking : body.tracking });
-          window.__fake.mails = (window.__fake.mails || []).concat(before !== o.status ? [[o.status, o.ref]] : []);
+          // (expédiée : un suivi changé est renvoyé au client, comme la fonction commande-statut)
+          const retrack = before === o.status && o.status === 'expediee' && !!o.tracking && [o.carrier, o.tracking].join(' ') !== track0;
+          window.__fake.mails = (window.__fake.mails || []).concat(before !== o.status || retrack ? [[o.status, o.ref]] : []);
           const LBL = { en_preparation: 'En préparation', expediee: 'Expédiée', livree: 'Livrée' };
           const parts = [before !== o.status ? `passée « ${LBL[o.status] || o.status} »` : '', body.tracking ? `suivi : ${[o.carrier, o.tracking].filter(Boolean).join(' ')}` : ''].filter(Boolean);
           if (parts.length) logOrder(o.id, actorOf(u), parts.join(', '));
           persist();
-          return ok({ order: o, mailed: before !== o.status });
+          return ok({ order: o, mailed: before !== o.status || retrack });
         }
         if (!admin && (o.items || []).some((it) => it.product === 'guide' || it.product === 'kit')) return fnError('le guide de découpe de cette commande vous a déjà été envoyé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');
         if (!admin && o.hd_downloaded_at) return fnError('le fichier HD de cette commande a déjà été téléchargé : elle ne peut plus être annulée en ligne, écrivez-nous à contact@ateliergribouille.art');

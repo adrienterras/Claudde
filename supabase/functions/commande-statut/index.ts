@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     if (line) await orderLog(id, admin, line);
     // le client est prévenu quand le statut change (et à l'expédition, si le suivi arrive ensuite)
     let mailed = false;
-    const changed = status !== order.status || (status === 'expediee' && tracking && tracking !== order.tracking);
+    const changed = status !== order.status || (status === 'expediee' && tracking && (tracking !== order.tracking || carrier !== order.carrier));
     if (changed && body.notify !== false && status !== 'payee') mailed = await send(customerAddress(saved), customerEmail(status, saved, visualsOf(saved, await thumbsOf(saved))));
     return reply(200, { order: saved, mailed });
   } catch (e) {

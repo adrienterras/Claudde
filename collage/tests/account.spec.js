@@ -408,7 +408,7 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#cloud-sync-status')).toContainText('Enregistrée dans votre compte');
   });
 
-  test('une œuvre commandée n’est jamais effacée par la purge des 60 jours, et ne compte pas dans les 15', async ({ acc }) => {
+  test('une œuvre commandée n’est jamais effacée par la purge des 60 jours, ni une œuvre au lien de partage actif ; les commandées ne comptent pas dans les 15', async ({ acc }) => {
     const { page } = acc;
     await signUpAndIn(page, 'cmd@example.org', 'Rouge-Soleil-42', 'Cmd');
     await page.evaluate(() => {
@@ -417,11 +417,14 @@ test.describe('Comptes utilisateurs', () => {
       window.__fake.db.rows.push(row(1, 90, { ordered: true }));
       window.__fake.db.rows.push(Object.assign(row(2, 90, {}), { name: 'AG-260801-AB12 · Ancienne commande' }));
       window.__fake.db.rows.push(row(3, 90, {}));
+      // (partagée, lien encore actif : gardée jusqu'à la fin du lien ; lien passé : effacée)
+      window.__fake.db.rows.push(row(4, 90, { share: { token: 'a'.repeat(24), at: new Date().toISOString(), expires: new Date(Date.now() + 3 * 864e5).toISOString() } }));
+      window.__fake.db.rows.push(row(5, 90, { share: { token: 'b'.repeat(24), at: new Date().toISOString(), expires: new Date(Date.now() - 864e5).toISOString() } }));
     });
     await page.evaluate(() => AtelierGribouille.renderSaved({ refresh: true }));
     await openStep(page, 'saved-section');
-    await expect(page.locator('#saved-list .saved')).toHaveCount(2);
-    expect(await page.evaluate(() => window.__fake.db.rows.filter((r) => r.__table === 'compositions').map((r) => r.id.slice(-1)).sort())).toEqual(['1', '2']);
+    await expect(page.locator('#saved-list .saved')).toHaveCount(3);
+    expect(await page.evaluate(() => window.__fake.db.rows.filter((r) => r.__table === 'compositions').map((r) => r.id.slice(-1)).sort())).toEqual(['1', '2', '4']);
     await expect(page.locator('#saved-hint')).toContainText('commandées sont gardées');
   });
 
@@ -676,6 +679,19 @@ test.describe('Comptes utilisateurs', () => {
     await expect(log).toHaveCount(2);
     await expect(log.first()).toContainText('Stan : passée « Expédiée », suivi : Colissimo 6A12345678901');
     await expect(log.nth(1)).toContainText('Stan : passée « En préparation »');
+    // le suivi se corrige une fois expédiée (une faute de frappe, un autre transporteur) : le client le reçoit
+    await expect(d.locator('#gd-next')).toContainText('Marquer comme livrée');
+    await d.locator('.gd-track-edit summary').click();
+    await d.locator('#gd-track input[value="Chronopost"]').check();
+    await d.locator('#gd-track input[name="tracking"]').fill('xy 987 654 321');
+    const mails0 = await page.evaluate(() => (window.__fake.mails || []).length);
+    await d.locator('#gd-track button[type="submit"]').click();
+    await expect(page.locator('#gd-msg')).toContainText('suivi modifié, le client est prévenu par e-mail');
+    const o2 = await page.evaluate(() => window.__fake.db.rows.find((r) => r.ref === 'AG-261127-EQP1'));
+    expect([o2.status, o2.carrier, o2.tracking]).toEqual(['expediee', 'Chronopost', 'XY987654321']);
+    expect(await page.evaluate(() => window.__fake.mails.slice(-1)[0])).toEqual(['expediee', 'AG-261127-EQP1']);
+    expect(await page.evaluate(() => window.__fake.mails.length)).toBe(mails0 + 1);
+    await expect(d.locator('.gd-log li').first()).toContainText('suivi : Chronopost XY987654321');
     await page.locator('#gd-close').click();
     // annuler et rembourser l'autre (deux touches)
     await page.locator('#gc-filters [data-f="payee"]').click();
@@ -1537,6 +1553,10 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#cart .cart-item')).toHaveCount(1, { timeout: 60000 });
     await page.locator('#cart-order').click();
     await expect(page.locator('#cart .cart-status')).toContainText('prête', { timeout: 60000 });
+    // (rien ne quitte le panier avant que le client confirme l'envoi de l'e-mail)
+    expect(await page.evaluate(() => window.__fake.db.rows.filter((r) => r.meta && r.meta.cart).length)).toBe(1);
+    await page.locator('#cart-mail-sent').click();
+    await expect(page.locator('#cart .cart-status')).toContainText('Merci ! Commande', { timeout: 60000 });
     const uploads = await page.evaluate(() => window.__fake.calls.filter((c) => c[0] === 'upload' && c[1].split('/')[1] !== AtelierGribouille.state.workId).length);
     expect(uploads).toBe(9); // les trois dessins de la composition commandée (image, page, masques), envoyés une seule fois (hors l'œuvre elle-même)
     // l'article du panier, parti dans le compte à la connexion, est devenu la composition commandée (plus de « panier »)
@@ -1663,10 +1683,20 @@ test.describe('Comptes utilisateurs', () => {
     const { page } = acc;
     await workInAccount(page, 'google@example.org', 'Lou');
     // (comme avant de partir chez Google : l'œuvre en brouillon, l'action demandée gardée pour le retour)
-    await page.evaluate(() => sessionStorage.setItem('atelier-gribouille:after-auth', 'ajouter l’œuvre au panier'));
+    // (et les choix faits dans la fenêtre avant de partir : ici, le fichier HD en 40 × 50 avec bordure blanche)
+    await page.evaluate(() => {
+      sessionStorage.setItem('atelier-gribouille:after-auth', 'ajouter l’œuvre au panier');
+      sessionStorage.setItem('atelier-gribouille:after-auth-choix', JSON.stringify({ product: 'hd', finish: 'papier', size: '40x50', qty: 1, frame: 'bois-clair', mat: false, margin: true, kit: { toile: true, colle: true, pinceau: true } }));
+    });
     await page.reload();
-    await expect(page.locator('#cart-add')).toBeVisible({ timeout: 120000 });
-    await expect(page.locator('#cart-add #cart-add-title')).toHaveText('Ajouter au panier');
+    const box = page.locator('#cart-add');
+    await expect(box).toBeVisible({ timeout: 120000 });
+    await expect(box.locator('#cart-add-title')).toHaveText('Ajouter au panier');
+    // les choix sont revenus
+    await expect(box.locator('input[value="hd"]')).toBeChecked();
+    await expect(box.locator('.cart-hd [data-size="40x50"]')).toHaveClass(/on/);
+    await expect(box.locator('.cart-hd-dims')).toContainText('bordure blanche');
+    expect(await page.evaluate(() => sessionStorage.getItem('atelier-gribouille:after-auth-choix'))).toBe(null);
   });
 
   test('recommander depuis Mes commandes : l’œuvre commandée se rouvre, l’article déjà choisi ; seuls taille, encadrement, bordure et passe-partout se changent ; rien ne repart de l’appareil', async ({ acc }) => {

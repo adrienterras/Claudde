@@ -184,6 +184,10 @@ test.describe('Commandes : calcul côté serveur', () => {
     expect(x.erreursHier).toEqual([{ fn: 'commande', message: 'boom', at: '2026-11-29T22:00:00Z' }]);
     const mail = r.recapEmail(x);
     expect(mail.subject).toBe('Récapitulatif du 29 novembre');
+    // l'accueil, en tête : du texte comme du HTML (avant le titre), et de l'aperçu dans la messagerie
+    expect(mail.text.split('\n')[0]).toBe('Bonjour les ☀️☀️☀️ !');
+    expect(mail.html.indexOf('Bonjour les ☀️☀️☀️\u00a0!')).toBeGreaterThan(-1);
+    expect(mail.html.indexOf('Bonjour les ☀️☀️☀️\u00a0!')).toBeLessThan(mail.html.indexOf('Votre journée du', mail.html.indexOf('<body')));
     expect(mail.from).toBe('Atelier Gribouille <activite@ateliergribouille.art>');
     // les destinataires : l'équipe, ou la liste RECAP_TO (adresses séparées par des virgules)
     expect(r.recapRecipients('')).toEqual(['adrien@ateliergribouille.art', 'stan@ateliergribouille.art', 'anastasia@ateliergribouille.art']);
@@ -416,20 +420,21 @@ test.describe('Partage : la copie reçue, côté serveur', () => {
     expect(out).toMatchObject({ work: true, sharedFrom: 'tok', date: '2026-11-26T10:00:00.000Z', v: 3 });
     ['share', 'order', 'fromWork', 'frozen'].forEach((k) => expect(out[k]).toBeUndefined());
     expect(meta.drawings[0].file).toBe('own/w1/k1.jpg'); // (l'original n'est pas touché)
-    // le lien : valable 30 jours au plus, désactivable
+    // le lien : valable 7 jours au plus, désactivable
     expect(p.shareValid({ token: 'a'.repeat(22), expires: new Date(Date.now() + 1e6).toISOString() })).toBe(true);
     expect(p.shareValid({ token: 'a'.repeat(22), expires: new Date(Date.now() - 1).toISOString() })).toBe(false);
     expect(p.shareValid({ token: 'a'.repeat(22), expires: '2099-01-01', revoked: true })).toBe(false);
     expect(p.shareValid({ token: 'a/b', expires: '2099-01-01' })).toBe(false);
-    // jamais plus de 30 jours devant lui : une date lointaine écrite à la main ne fait pas un lien sans fin
+    // jamais plus de 7 jours devant lui : une date lointaine écrite à la main ne fait pas un lien sans fin
     expect(p.shareValid({ token: 'a'.repeat(22), expires: '2099-01-01' })).toBe(false);
-    expect(p.shareValid({ token: 'a'.repeat(22), expires: new Date(Date.now() + 29.5 * 864e5).toISOString() })).toBe(true);
+    expect(p.shareValid({ token: 'a'.repeat(22), expires: new Date(Date.now() + 6.5 * 864e5).toISOString() })).toBe(true);
+    expect(p.shareValid({ token: 'a'.repeat(22), expires: new Date(Date.now() + 20 * 864e5).toISOString() })).toBe(false);
     // le jeton d'un nouveau lien : tiré par le serveur, 24 caractères sûrs dans une adresse, jamais deux fois le même
     const s1 = p.newShare(), s2 = p.newShare();
     expect(s1.token).toMatch(/^[A-Za-z0-9_-]{24}$/);
     expect(s1.token).not.toBe(s2.token);
     expect(p.shareValid(s1)).toBe(true);
-    expect(Math.round((new Date(s1.expires) - new Date(s1.at)) / 864e5)).toBe(30);
+    expect(Math.round((new Date(s1.expires) - new Date(s1.at)) / 864e5)).toBe(7);
     expect(p.shareReusable(s1)).toBe(true);
     expect(p.shareReusable({ token: s1.token, expires: new Date(Date.now() + 3600e3).toISOString() })).toBe(false); // (moins d'un jour : un nouveau lien)
   });

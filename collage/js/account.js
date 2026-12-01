@@ -240,15 +240,17 @@
   // Chaque compte garde au plus WORK_MAX œuvres (Mes œuvres : œuvres en cours et figées ; ni les
   // articles du panier ni les œuvres commandées ne comptent), pendant WORK_KEEP_DAYS jours après leur
   // dernier changement : au-delà, elles sont effacées à la lecture suivante de la liste (cloudPrune),
-  // sauf les œuvres commandées, gardées.
+  // sauf les œuvres commandées, gardées, et celles dont le lien de partage est encore actif.
   const WORK_MAX = 15, WORK_KEEP_DAYS = 60;
   async function cloudPrune() {
     if (!user) return 0;
-    const { data, error } = await client.from('compositions').select('id, name, created_at, date:meta->>date, ordered:meta->>ordered').eq('user_id', user.id).is('meta->>cart', null);
+    const { data, error } = await client.from('compositions').select('id, name, created_at, date:meta->>date, ordered:meta->>ordered, shareEnd:meta->share->>expires').eq('user_id', user.id).is('meta->>cart', null);
     err(error);
     const limit = Date.now() - WORK_KEEP_DAYS * 86400e3;
     // (jamais une œuvre commandée : elle doit rester jusqu'à l'impression et au-delà, pour le suivi)
-    const old = (data || []).filter((row) => !(row.ordered || (row.meta && row.meta.ordered)) && !ORDER_NAME.test(row.name || '') && new Date(row.date || row.created_at).getTime() < limit);
+    // (ni une œuvre partagée dont le lien marche encore : elle reste jusqu'à la fin du lien)
+    const shared = (row) => { const end = row.shareEnd || (row.meta && row.meta.share && !row.meta.share.revoked && row.meta.share.expires); return !!end && new Date(end).getTime() > Date.now(); };
+    const old = (data || []).filter((row) => !(row.ordered || (row.meta && row.meta.ordered)) && !ORDER_NAME.test(row.name || '') && !shared(row) && new Date(row.date || row.created_at).getTime() < limit);
     for (const row of old) await cloudDel(`cloud:${row.id}`);
     return old.length;
   }
@@ -667,7 +669,7 @@
     return row;
   }
   // le lien de l'œuvre (celui déjà en cours, s'il est encore valable plus d'un jour ; sinon un nouveau) :
-  // créé par le serveur (fonction « partage », action « creer ») — jeton tiré au hasard, unique, 30 jours
+  // créé par le serveur (fonction « partage », action « creer ») — jeton tiré au hasard, unique, 7 jours
   async function shareCreate(workId) {
     if (!user) throw new Error(tr('connexion requise'));
     const data = await fnCall('partage', { action: 'creer', id: workId }, tr('le serveur ne répond pas : réessayez dans un instant'));

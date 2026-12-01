@@ -119,6 +119,8 @@ function heroes(list) {
   return `<tr><td style="padding:8px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${out.join('')}</table></td></tr>`;
 }
 
+// l'accueil du récapitulatif, en tête de l'e-mail (et de son aperçu dans la messagerie)
+const HELLO = 'Bonjour les ☀️☀️☀️ !';
 export function recapEmail(r) {
   const creees = r.oeuvres ? r.oeuvres.sans + r.oeuvres.avec : null;
   const watch = [];
@@ -200,7 +202,7 @@ export function recapEmail(r) {
   ].join('\n');
 
   const text = [
-    title, '',
+    HELLO, '', title, '',
     watch.length ? `À surveiller : ${watch.join(' ; ')}` : 'À surveiller : rien ce matin.',
     '', 'HIER, EN UN COUP D’ŒIL',
     `Chiffre d’affaires : ${euros(r.ventes.cents)}${r.ventes.n == null ? '' : ` (${plural(r.ventes.n, 'commande payée', 'commandes payées')})`}`,
@@ -232,7 +234,7 @@ export function recapEmail(r) {
     // (l'expéditeur du récapitulatif : distinct des commandes, pour le trier à part dans la messagerie)
     from: RECAP_FROM,
     subject: `Récapitulatif du ${shortDay(r.day)}`,
-    html: page({ compact: true, preheader: [watch.length ? watch.join(' · ') : 'Rien à surveiller', `CA hier ${euros(r.ventes.cents)}`, creees == null ? '' : `${n(creees)} œuvres créées`].filter(Boolean).join(' · '), title, body, footnote: 'Chaque matin à 7 h 10, tout le tableau de bord de la veille.' }),
+    html: page({ compact: true, hello: HELLO, preheader: [HELLO, watch.length ? watch.join(' · ') : 'Rien à surveiller', `CA hier ${euros(r.ventes.cents)}`, creees == null ? '' : `${n(creees)} œuvres créées`].filter(Boolean).join(' · '), title, body, footnote: 'Chaque matin à 7 h 10, tout le tableau de bord de la veille.' }),
     text,
   };
 }

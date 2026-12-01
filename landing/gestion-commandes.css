@@ -73,3 +73,7 @@
 
 /* le résultat de la dernière action, dans la fenêtre de la commande (sous le bouton Fermer) */
 .gd-msg { margin-right: 44px; }
+/* modifier le suivi d'une commande expédiée : replié sous un lien */
+.gd-track-edit { margin-top: 16px; }
+.gd-track-edit > summary { cursor: pointer; font-size: .9rem; font-weight: 600; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.gd-track-edit .gd-next { margin-top: 12px; }

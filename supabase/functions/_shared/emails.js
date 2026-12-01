@@ -110,7 +110,8 @@ function addressHtml(order, title) {
 }
 
 // la page entière : en-tête (logo, Atelier Gribouille), titre, contenu, pied de page
-function page({ preheader, title, body, footnote, compact }) {
+// hello : une ligne d'accueil au-dessus du titre (le récapitulatif du matin)
+function page({ preheader, title, body, footnote, compact, hello }) {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><style>:root{color-scheme:light only;supported-color-schemes:light only;}</style><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:${C.bg};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.bg};">${esc(preheader)}</div>
@@ -123,6 +124,7 @@ function page({ preheader, title, body, footnote, compact }) {
           <td><div style="font-family:${SANS};font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:${C.muted};line-height:1;">Atelier</div><div style="font-family:${SERIF};font-size:24px;line-height:1.15;color:${C.ink};">Gribouille</div></td>
         </tr></table>
       </td></tr>
+      ${hello ? `<tr><td style="font-family:${SANS};font-size:17px;line-height:1.4;color:${C.ink};padding-bottom:8px;">${esc(fr(hello))}</td></tr>` : ''}
       <tr><td style="font-family:${SERIF};font-size:26px;line-height:1.25;color:${C.ink};padding-bottom:16px;">${esc(fr(title))}</td></tr>
       ${body}
     </table>

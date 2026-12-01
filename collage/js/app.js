@@ -7053,6 +7053,9 @@ Réponds uniquement avec ce JSON :
   }
 
   const AFTER_AUTH_KEY = 'atelier-gribouille:after-auth';
+  // les choix de la fenêtre « Ajouter au panier » (produit, taille, finition, cadre, passe-partout, bordure,
+  // quantité), gardés pendant la connexion Google et repris au retour
+  const AFTER_CHOICE_KEY = 'atelier-gribouille:after-auth-choix';
   // Au chargement de la page, l'œuvre affichée la dernière fois (brouillon) est rouverte d'elle-même :
   // actualiser la page ne fait rien perdre. Une réouverture en cours est notée : si la page a planté
   // pendant (mémoire du téléphone), la visite suivante ne la relance pas d'elle-même — elle la propose,
@@ -7184,7 +7187,7 @@ Réponds uniquement avec ce JSON :
     if (after) {
       // l'action demandée avant la connexion Google, refaite d'elle-même une fois connecté (enregistrer,
       // ajouter au panier, commander) ; les autres (l'export, réservé à l'équipe) : rappelées à l'export
-      const act = { [tr('enregistrer votre œuvre')]: () => freezeWork(), [tr('ajouter l’œuvre au panier')]: () => orderNow(), [tr('commander')]: () => openCart() }[after];
+      const act = { [tr('enregistrer votre œuvre')]: () => freezeWork(), [tr('ajouter l’œuvre au panier')]: () => { orderNow(); restoreChoice(); }, [tr('commander')]: () => openCart() }[after];
       if (act || document.body.classList.contains('no-export')) {
         selectTab('compose-section');
         notice(tr('Connexion terminée : votre œuvre est de retour.'));
@@ -8598,7 +8601,10 @@ Réponds uniquement avec ce JSON :
         if (state.comp && state.drawings.length) {
           clearTimeout(draftTimer);
           await saveDraft();
-          try { sessionStorage.setItem(AFTER_AUTH_KEY, state.afterSignInLabel || '1'); } catch (e) { /* ignoré */ }
+          try {
+            sessionStorage.setItem(AFTER_AUTH_KEY, state.afterSignInLabel || '1');
+            if (state.afterSignInLabel === tr('ajouter l’œuvre au panier')) sessionStorage.setItem(AFTER_CHOICE_KEY, JSON.stringify(choice)); else sessionStorage.removeItem(AFTER_CHOICE_KEY);
+          } catch (e) { /* ignoré */ }
         }
         await A.signInWith(b.dataset.provider);
       }, tr('Redirection vers la connexion…'));
@@ -8925,6 +8931,8 @@ Réponds uniquement avec ce JSON :
    */
   const CART_KEY = 'atelier-gribouille:panier', ORDERS_KEY = 'atelier-gribouille:commandes';
   const ORDER_MAIL = 'contact@ateliergribouille.art';
+  // la commande par e-mail préparée (sans paiement en ligne) : le récapitulatif, en attente de l'envoi
+  let mailOrder = null;
   // tailles vendues : les cadres de l'atelier Impression (PRINT_FRAMES)
   const SIZES = { '21x30': [21, 30], '30x40': [30, 40], '40x50': [40, 50], '50x70': [50, 70], '70x100': [70, 100] };
   const PRICES = {
@@ -9287,6 +9295,23 @@ Réponds uniquement avec ce JSON :
     cv.dataset.room = room;
     paintRoom(cv, null, room, spec);
   }
+  // les choix gardés pendant la connexion Google (voir AFTER_CHOICE_KEY), relus avec prudence : seules les
+  // valeurs connues reviennent, la fenêtre « Ajouter au panier » déjà ouverte
+  function restoreChoice() {
+    let c = null;
+    try { c = JSON.parse(sessionStorage.getItem(AFTER_CHOICE_KEY) || 'null'); sessionStorage.removeItem(AFTER_CHOICE_KEY); } catch (e) { c = null; }
+    if (!c || typeof c !== 'object' || $('cart-add').hidden) return;
+    if ((MODE_PRODUCTS[modeOf()] || []).includes(c.product)) choice.product = c.product;
+    if (c.finish === 'papier' || c.finish === 'cadre') { choice.finish = c.finish; setSceneFinish(c.finish); }
+    if (PRINT_FRAMES.some((f) => f.key === c.size)) choice.size = c.size;
+    if (CART_FRAMES.includes(c.frame) || c.frame === 'bois-fonce') choice.frame = c.frame;
+    if (typeof c.mat === 'boolean') choice.mat = c.mat;
+    // (la bordure blanche : la préférence de l'appareil, que la fenêtre relit)
+    if (typeof c.margin === 'boolean') setPrintMargin(c.margin && choice.size !== NO_MARGIN_SIZE);
+    if (Number.isInteger(c.qty)) choice.qty = clamp(c.qty, 1, maxQty(choice));
+    if (c.kit && typeof c.kit === 'object') ['toile', 'colle', 'pinceau'].forEach((k) => { if (typeof c.kit[k] === 'boolean') choice.kit[k] = c.kit[k]; });
+    renderCartAdd();
+  }
   function openCartAdd(comp, title, styleName, opts) {
     if (comp && !(opts && opts.reorder) && onlySamples()) { notice(tr('L’exemple ne peut pas être commandé : importez vos propres dessins pour créer votre œuvre.')); return; }
     const n = loadCart().reduce((t, it) => t + it.qty, 0);
@@ -9480,12 +9505,16 @@ Réponds uniquement avec ce JSON :
       list.appendChild(li);
     });
     const online = payOnline();
-    // paiement en ligne : la livraison à domicile, comprise dans le total
-    const home = online ? shippingOf(items, 'domicile') || 0 : 0;
+    // la livraison à domicile, comprise dans le total (avec ou sans paiement en ligne)
+    const home = shippingOf(items, 'domicile') || 0;
+    // (une commande par e-mail préparée pour un autre panier : oubliée)
+    if (mailOrder && mailOrder.key !== cartKey(items)) mailOrder = null;
+    $('cart-mail').hidden = !(mailOrder && items.length);
+    if (mailOrder) $('cart-mail-ref').textContent = mailOrder.ref;
     const total = items.reduce((s, it) => s + it.unit * it.qty, 0) + home;
     box.querySelector('.cart-empty').hidden = items.length > 0;
     const shipRow = box.querySelector('.cart-ship');
-    shipRow.hidden = !(online && items.length && home);
+    shipRow.hidden = !(items.length && home);
     shipRow.querySelector('b').textContent = euros(home);
     box.querySelector('.cart-total').hidden = !items.length;
     box.querySelector('.cart-total b').textContent = euros(total);
@@ -9494,15 +9523,16 @@ Réponds uniquement avec ce JSON :
     // (un panier sans rien à livrer : fichier HD, guide)
     const toShip = items.some((it) => it.product === 'print' || it.product === 'kit');
     const hasHd = items.some((it) => it.product === 'hd'), hasGuide = items.some((it) => it.product === 'guide');
-    const digital = hasHd && hasGuide ? tr('Prix TTC, rien à livrer : le fichier HD se télécharge dans Mes commandes, le guide arrive par e-mail.')
-      : hasGuide ? tr('Prix TTC, rien à livrer : le guide arrive par e-mail.') : tr('Prix TTC, rien à livrer : le fichier HD se télécharge dans Mes commandes.');
+    // (sans paiement en ligne, le fichier HD est envoyé par e-mail une fois la commande confirmée)
+    const digital = hasHd && hasGuide ? (online ? tr('Prix TTC, rien à livrer : le fichier HD se télécharge dans Mes commandes, le guide arrive par e-mail.') : tr('Prix TTC, rien à livrer : le fichier HD et le guide vous sont envoyés par e-mail.'))
+      : hasGuide ? tr('Prix TTC, rien à livrer : le guide arrive par e-mail.') : online ? tr('Prix TTC, rien à livrer : le fichier HD se télécharge dans Mes commandes.') : tr('Prix TTC, rien à livrer : le fichier HD vous est envoyé par e-mail.');
     box.querySelector('.cart-note').textContent = !toShip
       ? digital + (online ? ` ${tr('Paiement sécurisé par Stripe.')}` : '')
       : online
         ? tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement). Paiement sécurisé par Stripe.') + (express ? ` ${tr`Livraison express en 24 h (Chronopost) possible à la page de paiement : ${euros(express)} au lieu de ${euros(home)}.`}` : '')
-        : tr('Prix TTC, hors frais de livraison (France métropolitaine uniquement).');
-    $('cart-consent-field').hidden = !items.length;
-    $('cart-order').hidden = !items.length;
+        : tr('Prix TTC, livraison à domicile comprise (France métropolitaine uniquement).');
+    $('cart-consent-field').hidden = !items.length || !!mailOrder;
+    $('cart-order').hidden = !items.length || !!mailOrder;
   }
   function openCart(msg) {
     renderCart();
@@ -9670,7 +9700,7 @@ Réponds uniquement avec ce JSON :
   }
 
   // ---------- Partager une œuvre ----------
-  // Un lien (valable 30 jours, désactivable) : la personne qui l'ouvre crée son compte ou se connecte et
+  // Un lien (valable 7 jours, désactivable) : la personne qui l'ouvre crée son compte ou se connecte et
   // reçoit sa propre copie de l'œuvre, à modifier ; l'œuvre partagée ne change pas (voir la fonction
   // « partage » du serveur). Le lien mène à cet atelier : ?partage=…
   const SHARE_PENDING_KEY = 'atelier.partage-en-attente'; // (un lien ouvert sans compte : reçu à la connexion)
@@ -10043,57 +10073,88 @@ Réponds uniquement avec ce JSON :
         location.href = res.url;
         return;
       }
+      // sans paiement en ligne : le récapitulatif part par la messagerie de l'appareil. Rien ne quitte le panier
+      // tant que le client ne dit pas l'avoir envoyé (sans messagerie, il le copie et l'envoie lui-même)
       const now = new Date();
       const ref = `AG-${now.toISOString().slice(2, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
       // l'accord (facultatif) pour montrer l'œuvre sur les réseaux et en publicité : dans le message, la
       // trace de la commande gardée dans le compte et l'historique du navigateur, daté
       const consent = !!$('cart-consent').checked;
-      const lines = [];
-      // la trace de la commande gardée dans le compte avec l'œuvre
-      const orderOf = (it) => ({ ref, at: now.toISOString(), product: productLabel(it), W: it.W, H: it.H, qty: it.qty, unit: it.unit, consent });
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i];
-        let saved = '';
-        if (cloud) {
-          cartStatus(tr`Enregistrement des compositions dans votre compte : ${i + 1} / ${items.length}…`, i / items.length);
-          const name = `${ref} · ${it.title}`.slice(0, 80);
-          if (isCloudItem(it)) {
-            // déjà dans le compte : la composition prend le nom de la commande et quitte le panier
-            await A.cloud.cartSet(it.recId, null, name, orderOf(it));
-            saved = it.recId;
-          } else {
-            const rec = await cartRecForCloud(it);
-            if (rec) { rec.name = name; delete rec.cart; rec.ordered = true; rec.order = orderOf(it); saved = await A.cloud.put(rec, (n, total) => cartStatus(tr`Envoi de « ${it.title} » dans votre compte : ${n} / ${total} fichiers…`, total ? n / total : 'busy')); }
-          }
-        }
-        lines.push(`${i + 1}. ${it.title} (${it.styleName}, ${fmt(it.W)} × ${fmt(it.H)} cm) — ${productLabel(it)} × ${it.qty} = ${euros(it.unit * it.qty)}${saved ? ` [${saved}]` : ''}`);
-      }
-      const total = items.reduce((s, it) => s + it.unit * it.qty, 0);
+      const toShip = items.some((it) => it.product === 'print' || it.product === 'kit');
+      const home = shippingOf(items, 'domicile') || 0;
+      const lines = items.map((it, i) => `${i + 1}. ${it.title} (${it.styleName}, ${fmt(it.W)} × ${fmt(it.H)} cm) — ${productLabel(it)} × ${it.qty} = ${euros(it.unit * it.qty)}${cloud && isCloudItem(it) && it.recId ? ` [${it.recId}]` : ''}`);
+      const total = items.reduce((s, it) => s + it.unit * it.qty, 0) + home;
       const who = cloud ? (A.user().email || '') : '';
       const body = [
-        tr`Bonjour,`, '', tr`Je souhaite commander :`, '', ...lines, '', tr`Total TTC : ${euros(total)}`,
+        tr`Bonjour,`, '', tr`Je souhaite commander :`, '', ...lines, '',
+        home ? tr`Livraison à domicile (France métropolitaine) : ${euros(home)}` : '',
+        tr`Total TTC : ${euros(total)}`,
         tr`Référence : ${ref}`, who ? tr`Compte : ${who}` : '',
         consent ? tr('Diffusion de l’œuvre (réseaux sociaux, communication et publicité, sans nom ni prénom ou visage d’enfant) : j’accepte.') : tr('Diffusion de l’œuvre (réseaux sociaux, communication et publicité) : je n’accepte pas.'),
-        '', tr`Adresse de livraison :`, '', '', tr`Merci !`,
-      ].join('\n');
-      const orders = (() => { try { return JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]'); } catch (e) { return []; } })();
-      orders.push({ ref, date: now.toISOString(), total, consent, items: items.map((it) => ({ title: it.title, product: productLabel(it), qty: it.qty, unit: it.unit })) });
-      try { localStorage.setItem(ORDERS_KEY, JSON.stringify(orders.slice(-30))); } catch (e) { /* ignoré */ }
-      window.Atelier.track('Commande', { articles: items.length, total: Math.round(total) });
-      // panier vidé (les compositions commandées sont dans le compte, et dans « Mes œuvres »)
-      items.forEach((it) => { if (!isCloudItem(it)) dbDel(it.recId).catch(() => {}); });
-      saveCart([]);
-      $('cart-consent').checked = false; // (demandé de nouveau à la prochaine commande)
-      if (cloud) renderSaved({ refresh: true });
+        ...(toShip ? ['', tr`Adresse de livraison :`, '', ''] : ['']), tr`Merci !`,
+      ].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
+      mailOrder = { ref, at: now.toISOString(), consent, total, body, key: cartKey(items) };
       renderCart();
-      $('cart').querySelector('.cart-empty').hidden = true;
-      cartStatus(tr`Commande ${ref} prête : votre messagerie s’ouvre avec le récapitulatif. Ajoutez l’adresse de livraison et envoyez le message pour la confirmer.`);
+      cartStatus(toShip
+        ? tr`Commande ${ref} prête : votre messagerie s’ouvre avec le récapitulatif. Ajoutez l’adresse de livraison et envoyez le message, puis touchez « J’ai envoyé l’e-mail ».`
+        : tr`Commande ${ref} prête : votre messagerie s’ouvre avec le récapitulatif. Envoyez le message, puis touchez « J’ai envoyé l’e-mail ».`);
       location.href = `mailto:${ORDER_MAIL}?subject=${encodeURIComponent(tr`Commande ${ref}`)}&body=${encodeURIComponent(body)}`;
     } catch (e) {
       console.error(e);
       cartStatus(tr`La commande n’a pas pu être préparée : ${(e && e.message) || e}`);
     } finally { btn.disabled = false; }
   }
+  function cartKey(items) { return items.map((it) => `${it.id}:${it.qty}:${it.unit}`).join(','); }
+  $('cart-mail-copy').onclick = async () => {
+    if (!mailOrder) return;
+    const text = `${tr('À :')} ${ORDER_MAIL}\n${tr('Objet :')} ${tr`Commande ${mailOrder.ref}`}\n\n${mailOrder.body}`;
+    try { await navigator.clipboard.writeText(text); cartStatus(tr`Récapitulatif copié : collez-le dans un e-mail à ${ORDER_MAIL}, puis touchez « J’ai envoyé l’e-mail ».`); } catch (e) {
+      cartStatus(tr`Copie impossible sur cet appareil : écrivez-nous à ${ORDER_MAIL} en indiquant la référence ${mailOrder.ref}.`);
+    }
+  };
+  // l'e-mail envoyé : les œuvres commandées rangées dans le compte (hors du panier, avec la trace de la
+  // commande), l'historique du navigateur, puis le panier vidé
+  $('cart-mail-sent').onclick = async () => {
+    const p = mailOrder;
+    if (!p) return;
+    const btn = $('cart-mail-sent');
+    btn.disabled = true;
+    try {
+      const A = window.Account;
+      const cloud = cloudCartOn();
+      const items = loadCart();
+      const orderOf = (it) => ({ ref: p.ref, at: p.at, product: productLabel(it), W: it.W, H: it.H, qty: it.qty, unit: it.unit, consent: p.consent });
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (!cloud) continue;
+        cartStatus(tr`Enregistrement des compositions dans votre compte : ${i + 1} / ${items.length}…`, i / items.length);
+        const name = `${p.ref} · ${it.title}`.slice(0, 80);
+        if (isCloudItem(it)) {
+          // déjà dans le compte : la composition prend le nom de la commande et quitte le panier
+          await A.cloud.cartSet(it.recId, null, name, orderOf(it));
+        } else {
+          const rec = await cartRecForCloud(it);
+          if (rec) { rec.name = name; delete rec.cart; rec.ordered = true; rec.order = orderOf(it); await A.cloud.put(rec, (n, total) => cartStatus(tr`Envoi de « ${it.title} » dans votre compte : ${n} / ${total} fichiers…`, total ? n / total : 'busy')); }
+        }
+      }
+      const orders = (() => { try { return JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]'); } catch (e) { return []; } })();
+      orders.push({ ref: p.ref, date: p.at, total: p.total, consent: p.consent, items: items.map((it) => ({ title: it.title, product: productLabel(it), qty: it.qty, unit: it.unit })) });
+      try { localStorage.setItem(ORDERS_KEY, JSON.stringify(orders.slice(-30))); } catch (e) { /* ignoré */ }
+      window.Atelier.track('Commande', { articles: items.length, total: Math.round(p.total) });
+      // panier vidé (les compositions commandées sont dans le compte, et dans « Mes œuvres »)
+      items.forEach((it) => { if (!isCloudItem(it)) dbDel(it.recId).catch(() => {}); });
+      mailOrder = null;
+      saveCart([]);
+      $('cart-consent').checked = false; // (demandé de nouveau à la prochaine commande)
+      if (cloud) renderSaved({ refresh: true });
+      renderCart();
+      $('cart').querySelector('.cart-empty').hidden = true;
+      cartStatus(tr`Merci ! Commande ${p.ref} envoyée : nous vous répondons par e-mail pour la confirmer.`);
+    } catch (e) {
+      console.error(e);
+      cartStatus(tr`La commande n’a pas pu être rangée dans votre compte : ${(e && e.message) || e}. Votre e-mail est bien parti : réessayez dans un instant.`);
+    } finally { btn.disabled = false; }
+  };
   // (le panier déjà ouvert n'est pas redessiné : tout reconstruire au moment de commander occupait l'iPhone,
   // qui affichait alors un voile pâle sur le panier ; après la connexion, il se rouvre)
   const orderFlow = requireAccount(tr('commander'), () => { if ($('cart').hidden) openCart(); placeOrder(); });

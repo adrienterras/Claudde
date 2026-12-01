@@ -1652,3 +1652,10 @@ kbd { display: inline-block; min-width: 1.4em; padding: 1px 6px; border: 1px sol
 /* l'exemple ouvert : pas d'import par-dessus, ni « Commander l'œuvre » (mise en scène) */
 /* (reprendre son œuvre en cours, ou une œuvre de Mes œuvres, reste possible : ce n'est pas un ajout) */
 body.sample-on #drop, body.sample-on #import-account, body.sample-on #scene-order { display: none !important; }
+
+/* la commande par e-mail préparée : copier le récapitulatif, puis dire qu'il est parti */
+.cart-mail { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 0.86rem; }
+.cart-mail[hidden] { display: none; }
+.cart-mail p { margin: 0; }
+.cart-mail-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.cart-mail-actions .btn { justify-content: center; }

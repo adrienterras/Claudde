@@ -434,3 +434,26 @@ test('site : aucun lien vers l’atelier des originaux ; « Bientôt disponible 
   expect(fs.readFileSync(path.join(LANDING, 'tarifs.html'), 'utf8')).toContain('is-soon" aria-disabled="true">Bientôt disponible');
   expect(fs.readFileSync(path.join(LANDING, 'index.html'), 'utf8')).toContain('<small>Bientôt disponible</small>');
 });
+
+// une adresse inconnue : la page introuvable (404.html, servie par Cloudflare Pages à toute profondeur),
+// non indexée, ses liens partant de la racine du site, traduite en anglais
+test('page introuvable : à toute profondeur, liens depuis la racine, en français et en anglais', async ({ browser }) => {
+  const fs = require('fs');
+  for (const lang of ['fr', 'en']) {
+    const ctx = await browser.newContext(PHONE);
+    const page = await ctx.newPage();
+    await page.route('http://accueil.test/**', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.startsWith('/atelier/')) return route.fulfill({ status: 404, body: '' });
+      const f = path.join(LANDING, url.pathname.slice(1));
+      return fs.existsSync(f) && fs.statSync(f).isFile() ? route.fulfill({ path: f }) : route.fulfill({ status: 404, path: path.join(LANDING, '404.html') });
+    });
+    await page.addInitScript((l) => localStorage.setItem('atelier-gribouille:lang', l), lang);
+    await page.goto('http://accueil.test/un/chemin/inconnu.html');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    await expect(page.locator('h1')).toHaveText(lang === 'fr' ? 'Ce dessin s’est envolé' : 'This drawing has flown away');
+    expect(await page.$$eval('main a.btn', (as) => as.map((a) => new URL(a.href).pathname))).toEqual(['/', '/atelier/']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await ctx.close();
+  }
+});

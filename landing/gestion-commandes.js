@@ -229,6 +229,11 @@ function openDetail(ref) {
       <button type="submit" class="btn btn-primary">${esc(next[1])}</button>
       <p>${esc(next[2])}</p>
     </form>` : ''}
+    ${o.status === 'expediee' ? `<details class="gd-track-edit"><summary>Modifier le suivi</summary><form class="gd-next" id="gd-track">
+      <fieldset class="gd-carrier"><legend>Transporteur</legend>${CARRIERS.map((c) => `<label><input type="radio" name="carrier" value="${c}"${c === carrierOf(o) ? ' checked' : ''} required><span>${c}</span></label>`).join('')}</fieldset><div class="gd-fields"><label>Numéro de suivi<input name="tracking" value="${esc(o.tracking || '')}" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label></div>
+      <button type="submit" class="btn btn-primary">Enregistrer le suivi</button>
+      <p>Le client reçoit le nouveau suivi par e-mail.</p>
+    </form></details>` : ''}
     ${historyHtml(o)}
     ${canCancel ? `<div class="od-actions"><button type="button" class="od-cancel" data-cancel>Annuler et rembourser ${esc(euros(o.total_cents))}</button><p class="od-note">Le client est remboursé en entier par Stripe et reçoit un e-mail.</p></div>` : ''}`;
   (o.items || []).forEach((it, i) => { const src = thumbs.get(String(it.compId)); const slot = body.querySelector(`[data-vis="${i}"]`); if (src && slot) slot.appendChild(visual(it, src, window.matchMedia('(max-width: 480px)').matches ? 84 : 110)); });
@@ -293,6 +298,21 @@ function openDetail(ref) {
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => {}); else ok();
   });
   const form = body.querySelector('#gd-next');
+  // le suivi d'une commande expédiée, corrigé (une faute de frappe, un autre transporteur) : le client reçoit
+  // le nouveau suivi
+  const track = $('gd-track');
+  if (track) track.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!actions) return;
+    const tracking = track.tracking.value.replace(/\s+/g, '').toUpperCase();
+    if (!tracking) { track.tracking.value = ''; track.tracking.reportValidity(); return; }
+    if (tracking === (o.tracking || '') && track.carrier.value === carrierOf(o)) { done(`${o.ref} : le suivi n’a pas changé.`); return; }
+    const idle = busyBtn(track.querySelector('[type="submit"]'), 'Enregistrement et e-mail au client…');
+    try {
+      const r = await actions.set(o.id, { status: 'expediee', carrier: track.carrier.value, tracking });
+      done(`${o.ref} : suivi modifié${r && r.mailed ? ', le client est prévenu par e-mail' : ''}.`);
+    } catch (err) { console.error(err); done(`Suivi non modifié : ${(err && err.message) || ''}`, true); } finally { idle(); }
+  });
   if (form) form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!actions) return;
