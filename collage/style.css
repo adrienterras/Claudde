@@ -450,6 +450,10 @@ body.stage-full .cart-btn-desk { display: none; }
 .order-cta:hover { background: var(--ink); transform: translateY(-1px); }
 .order-cta .ico { width: 18px; height: 18px; }
 .order-cta[hidden] { display: none; }
+/* « Ajouter au panier » : en entier, sauf sur un écran d'ordinateur étroit, où il deviendrait plus large que
+   la place laissée par le cartel (le sac dit le panier) */
+.order-cta .cta-short { display: none; }
+@media (min-width: 861px) and (max-width: 1100px) { .order-cta .cta-full { display: none; } .order-cta .cta-short { display: inline; } }
 .cart-add-view { align-self: flex-start; margin-top: -8px; font-size: 0.85rem; }
 #acc-head { display: none; } /* « Mon compte » dans l'en-tête : téléphone seulement */
 body.stage-full .stage-cta { display: none; }

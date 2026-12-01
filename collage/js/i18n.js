@@ -130,6 +130,7 @@
     'Baguette': 'Wand',
     'Sensibilité': 'Tolerance',
     'Ajouter au panier': 'Add to cart',
+    'Ajouter': 'Add',
     'Partager': 'Share',
     'Outils du dessin': 'Drawing tools',
     'Fermer les outils du dessin': 'Close the drawing tools',

@@ -378,7 +378,7 @@ test('Tarifs : livraison en supplément ; sous la grille, un visuel par taille, 
     await expect(notes).toHaveCount(2);
     await expect(notes.first()).toContainText('Avec ou sans passe-partout');
     if (opts === DESK) { // ordinateur : côte à côte, sur toute la largeur de la grille
-      const [a, b, g] = await Promise.all([notes.nth(0).boundingBox(), notes.nth(1).boundingBox(), page.locator('table.grid-prices').boundingBox()]);
+      const [a, b, g] = await Promise.all([notes.nth(0).boundingBox(), notes.nth(1).boundingBox(), page.locator('#impressions table.grid-prices').boundingBox()]);
       expect(Math.abs(a.y - b.y)).toBeLessThan(2);
       expect(a.x - g.x).toBeLessThan(2);
       expect(g.x + g.width - (b.x + b.width)).toBeLessThan(2);
