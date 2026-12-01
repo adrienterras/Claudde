@@ -436,7 +436,7 @@ window.GestionCommandes = { render, open: openDetail, setActions: (a, cb) => { a
 
 // ---------- l'accès et le chargement (commun aux pages de l'équipe : equipe.js) ----------
 // (dans la page, et dans la fenêtre de la commande si elle est ouverte : sinon le message serait caché derrière)
-const doneMsg = (text, err) => ['gc-done', 'gd-msg'].forEach((k) => { const el = $(k); el.textContent = text || ''; el.hidden = !text || (k === 'gd-msg' && $('gc-detail').hidden); el.classList.toggle('err', !!err); if (k === 'gd-msg' && !el.hidden) el.scrollIntoView({ block: 'nearest' }); });
+const doneMsg = (text, err) => ['gc-done', 'gd-msg'].forEach((k) => { const el = $(k); el.textContent = text || ''; el.hidden = !text || (k === 'gd-msg' && $('gc-detail').hidden); el.classList.toggle('err', !!err); if (k === 'gd-msg' && !el.hidden) [$('gc-detail'), el.closest('.o-sheet')].forEach((x) => { if (x) x.scrollTop = 0; }); });
 const { staffPage } = await import(`./equipe.js${V}`);
 let firstLoad = true;
 const page = staffPage({
@@ -470,7 +470,8 @@ const page = staffPage({
 function openFromHash() {
   const ref = decodeURIComponent((location.hash || '').slice(1));
   const o = ref && orders.find((x) => x.ref === ref);
-  if (o) { filter = o.status; renderFilters(); renderList(); openDetail(ref); }
+  // (une commande sans colis, payée, n'est pas « à préparer » : elle s'ouvre depuis « Toutes »)
+  if (o) { filter = inFilter(o, o.status) ? o.status : 'all'; renderFilters(); renderList(); openDetail(ref); }
 }
 // un autre lien #AG-… alors que la page est déjà ouverte
 window.addEventListener('hashchange', openFromHash);

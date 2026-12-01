@@ -1486,6 +1486,14 @@ test.describe('Panier', () => {
     await expect(page.locator('#cart-order')).toBeHidden();
     await expect(page.locator('#cart .cart-item')).toHaveCount(1);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('atelier-gribouille:commandes') || '[]'))).toHaveLength(0);
+    // (le passage par l'app Mail peut recharger la page : la commande en attente revient, même référence)
+    const ref0 = await page.locator('#cart-mail-ref').textContent();
+    await page.reload();
+    await page.waitForFunction(() => window.AtelierGribouille);
+    await page.locator('.cart-btn-desk').click();
+    await expect(page.locator('#cart-mail')).toBeVisible();
+    await expect(page.locator('#cart-mail-ref')).toHaveText(ref0);
+    await expect(page.locator('#cart-order')).toBeHidden();
     await page.locator('#cart-mail-sent').click();
     await expect(page.locator('#cart .cart-status')).toContainText('Merci ! Commande');
     await expect(page.locator('#cart-mail')).toBeHidden();
@@ -1494,7 +1502,7 @@ test.describe('Panier', () => {
     expect(orders[0].consent).toBe(true);
     await expect(consent).not.toBeChecked(); // (redemandé à la prochaine commande)
     expect(orders[0].total).toBeCloseTo(129 + ship, 2);
-    expect(orders[0].ref).toMatch(/^AG-\d{6}-[A-Z0-9]{4}$/);
+    expect(orders[0].ref).toBe(ref0);
     await expect(page.locator('.cart-btn-desk')).toBeHidden();
     expect(errors).toEqual([]);
     await page.evaluate(() => new Promise((r) => { localStorage.clear(); const q = indexedDB.deleteDatabase('atelier-gribouille'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));

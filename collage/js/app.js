@@ -1743,7 +1743,7 @@
       box.hidden = !list.length;
       box.classList.toggle('bad', bad > 0);
       box.querySelector('span').textContent = !list.length ? ''
-        : bad ? (bad === 1 ? tr('1 dessin risque d’être flou à l’impression.') : tr`${bad} dessins risquent d’être flous à l’impression.`) + (list.length > bad ? ' ' + tr`${list.length - bad} autre(s) à vérifier.` : '')
+        : bad ? (bad === 1 ? tr('1 dessin risque d’être flou à l’impression.') : tr`${bad} dessins risquent d’être flous à l’impression.`) + (list.length > bad ? ' ' + (list.length - bad === 1 ? tr('1 autre à vérifier.') : tr`${list.length - bad} autres à vérifier.`) : '')
           : (list.length === 1 ? tr('1 dessin a une qualité à vérifier pour l’impression.') : tr`${list.length} dessins ont une qualité à vérifier pour l’impression.`);
     }
     const note = $('export-quality');
@@ -3433,7 +3433,7 @@
       b.className = `proposal${i === state.active ? ' on' : ''}`;
       b.setAttribute('aria-pressed', i === state.active ? 'true' : 'false');
       const t = titleFor(pr.style.id);
-      const sub = t ? `« ${esc(t)} »` : (pr.comp.total ? tr`${esc(pr.comp.kept)} dessins sur ${esc(pr.comp.total)}` : pr.style.hint);
+      const sub = t ? `« ${esc(t)} »` : (pr.comp.total ? (pr.comp.kept === 1 ? tr`1 dessin sur ${esc(pr.comp.total)}` : tr`${esc(pr.comp.kept)} dessins sur ${esc(pr.comp.total)}`) : pr.style.hint);
       b.innerHTML = `<img src="${thumbOfComp(pr.comp)}" alt=""><b>${pr.style.name}</b><small>${sub}</small>`;
       b.onclick = () => selectProposal(i);
       // (pas d'icône panier sur les propositions : on commande l'œuvre affichée, par « Commander » ou l'étape Exporter)
@@ -6925,7 +6925,9 @@ Réponds uniquement avec ce JSON :
   const signedIn = () => { const A = window.Account; return !!(A && A.enabled && A.user()); };
   const deviceName = (code) => (code === 'phone' ? tr('téléphone') : code === 'computer' ? tr('ordinateur') : '');
   // le nom de l'œuvre : son titre s'il y en a un, sinon « Œuvre du 21 octobre »
-  const defaultWorkName = () => tr`Œuvre du ${new Date().toLocaleDateString(I18n.locale, { day: 'numeric', month: 'long' })}`;
+  // (« 1er décembre » en français)
+  const dayMonth = (d) => { const s = d.toLocaleDateString(I18n.locale, { day: 'numeric', month: 'long' }); return /^fr/.test(I18n.locale) && d.getDate() === 1 ? s.replace(/^1 /, '1er ') : s; };
+  const defaultWorkName = () => tr`Œuvre du ${dayMonth(new Date())}`;
   const workTitle = () => (state.comp && state.titles && state.titles[state.comp.style]) || state.title || state.workName || defaultWorkName();
   // empreinte d'un instantané (sans date ni vignette) : un enregistrement identique n'est ni réécrit ni renvoyé
   function printOf(rec) {
@@ -7045,7 +7047,7 @@ Réponds uniquement avec ce JSON :
     const rec = await dbGet(DRAFT_ID).catch(() => null);
     if (!rec || rec.workId || rec.copy || !(rec.drawings && rec.drawings.length)) return rec;
     rec.workId = newWorkId();
-    rec.workName = tr`Œuvre du ${new Date(rec.date).toLocaleDateString(I18n.locale, { day: 'numeric', month: 'long' })}`;
+    rec.workName = tr`Œuvre du ${dayMonth(new Date(rec.date))}`;
     rec.name = rec.workName;
     rec.legacy = true; // (son ancien double du compte, s'il est celui connu ici, sera remplacé : voir syncCloud)
     await dbPut(rec).catch(() => {});
@@ -8624,7 +8626,7 @@ Réponds uniquement avec ce JSON :
         busy(() => A.signInEmail(email, pw), '');
       }
     };
-    $('auth-forgot').onclick = () => { const email = $('auth-email').value.trim(); if (!email) { status(tr('Indiquez d’abord votre e-mail.'), true); return; } busy(() => A.resetPassword(email), tr`Un lien pour choisir un nouveau mot de passe a été envoyé à ${email}.`); };
+    $('auth-forgot').onclick = () => { const email = $('auth-email').value.trim(); if (!email) { status(tr('Indiquez d’abord votre e-mail.'), true); return; } busy(() => A.resetPassword(email), tr`Si un compte existe pour ${email}, un lien pour choisir un nouveau mot de passe vient d’y être envoyé.`); };
     $('auth-magic').onclick = () => { const email = $('auth-email').value.trim(); if (!email) { status(tr('Indiquez d’abord votre e-mail.'), true); return; } busy(() => A.magicLink(email), tr`Si un compte existe pour ${email}, un lien de connexion vient d’y être envoyé : ouvrez-le sur cet appareil. Pas encore de compte ? Choisissez « Créer un compte ».`); };
     $('recover-form').onsubmit = (e) => { e.preventDefault(); const pw = $('recover-password').value; busy(async () => { strongOrThrow(pw, { email: (A.user() || {}).email }); await A.updatePassword(pw); }, tr('Nouveau mot de passe enregistré.')); };
     $('profile-form').onsubmit = (e) => {
@@ -8931,8 +8933,16 @@ Réponds uniquement avec ce JSON :
    */
   const CART_KEY = 'atelier-gribouille:panier', ORDERS_KEY = 'atelier-gribouille:commandes';
   const ORDER_MAIL = 'contact@ateliergribouille.art';
-  // la commande par e-mail préparée (sans paiement en ligne) : le récapitulatif, en attente de l'envoi
-  let mailOrder = null;
+  // la commande par e-mail préparée (sans paiement en ligne) : le récapitulatif, en attente de l'envoi ;
+  // gardée dans le navigateur (le passage par l'app Mail peut recharger la page), deux jours au plus
+  const MAIL_KEY = 'atelier-gribouille:commande-email';
+  let mailOrder = (() => {
+    try { const m = JSON.parse(localStorage.getItem(MAIL_KEY) || 'null'); return m && m.ref && m.key && Date.now() - Date.parse(m.at) < 2 * 864e5 ? m : null; } catch (e) { return null; }
+  })();
+  function setMailOrder(m) {
+    mailOrder = m;
+    try { if (m) localStorage.setItem(MAIL_KEY, JSON.stringify(m)); else localStorage.removeItem(MAIL_KEY); } catch (e) { /* ignoré */ }
+  }
   // tailles vendues : les cadres de l'atelier Impression (PRINT_FRAMES)
   const SIZES = { '21x30': [21, 30], '30x40': [30, 40], '40x50': [40, 50], '50x70': [50, 70], '70x100': [70, 100] };
   const PRICES = {
@@ -9508,7 +9518,8 @@ Réponds uniquement avec ce JSON :
     // la livraison à domicile, comprise dans le total (avec ou sans paiement en ligne)
     const home = shippingOf(items, 'domicile') || 0;
     // (une commande par e-mail préparée pour un autre panier : oubliée)
-    if (mailOrder && mailOrder.key !== cartKey(items)) mailOrder = null;
+    // (et son message, qui parle d'un bouton disparu)
+    if (mailOrder && mailOrder.key !== cartKey(items)) { setMailOrder(null); cartStatus(''); }
     $('cart-mail').hidden = !(mailOrder && items.length);
     if (mailOrder) $('cart-mail-ref').textContent = mailOrder.ref;
     const total = items.reduce((s, it) => s + it.unit * it.qty, 0) + home;
@@ -10082,7 +10093,7 @@ Réponds uniquement avec ce JSON :
       const consent = !!$('cart-consent').checked;
       const toShip = items.some((it) => it.product === 'print' || it.product === 'kit');
       const home = shippingOf(items, 'domicile') || 0;
-      const lines = items.map((it, i) => `${i + 1}. ${it.title} (${it.styleName}, ${fmt(it.W)} × ${fmt(it.H)} cm) — ${productLabel(it)} × ${it.qty} = ${euros(it.unit * it.qty)}${cloud && isCloudItem(it) && it.recId ? ` [${it.recId}]` : ''}`);
+      const lines = items.map((it, i) => `${i + 1}. ${it.title} (${it.styleName}) — ${productLabel(it)} × ${it.qty} = ${euros(it.unit * it.qty)}${cloud && isCloudItem(it) && it.recId ? ` [${it.recId}]` : ''}`);
       const total = items.reduce((s, it) => s + it.unit * it.qty, 0) + home;
       const who = cloud ? (A.user().email || '') : '';
       const body = [
@@ -10093,7 +10104,7 @@ Réponds uniquement avec ce JSON :
         consent ? tr('Diffusion de l’œuvre (réseaux sociaux, communication et publicité, sans nom ni prénom ou visage d’enfant) : j’accepte.') : tr('Diffusion de l’œuvre (réseaux sociaux, communication et publicité) : je n’accepte pas.'),
         ...(toShip ? ['', tr`Adresse de livraison :`, '', ''] : ['']), tr`Merci !`,
       ].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
-      mailOrder = { ref, at: now.toISOString(), consent, total, body, key: cartKey(items) };
+      setMailOrder({ ref, at: now.toISOString(), consent, total, body, key: cartKey(items) });
       renderCart();
       cartStatus(toShip
         ? tr`Commande ${ref} prête : votre messagerie s’ouvre avec le récapitulatif. Ajoutez l’adresse de livraison et envoyez le message, puis touchez « J’ai envoyé l’e-mail ».`
@@ -10143,7 +10154,7 @@ Réponds uniquement avec ce JSON :
       window.Atelier.track('Commande', { articles: items.length, total: Math.round(p.total) });
       // panier vidé (les compositions commandées sont dans le compte, et dans « Mes œuvres »)
       items.forEach((it) => { if (!isCloudItem(it)) dbDel(it.recId).catch(() => {}); });
-      mailOrder = null;
+      setMailOrder(null);
       saveCart([]);
       $('cart-consent').checked = false; // (demandé de nouveau à la prochaine commande)
       if (cloud) renderSaved({ refresh: true });

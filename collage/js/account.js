@@ -61,7 +61,7 @@
       [/known to be weak|easy to guess|pwned|leaked/i, tr('Ce mot de passe figure dans des listes de mots de passe piratés : choisissez-en un autre.')],
       [/rate limit|too many requests/i, tr('Trop de tentatives : patientez une minute.')],
       [/Unable to validate email|invalid format/i, tr('Cette adresse e-mail ne semble pas valide.')],
-      [/same password/i, tr('Choisissez un mot de passe différent de l’actuel.')],
+      [/same password|different from the old password/i, tr('Choisissez un mot de passe différent de l’actuel.')],
       [/Failed to fetch|NetworkError/i, tr('Pas de connexion au service des comptes. Vérifiez votre réseau.')],
       [/captcha/i, tr('Vérification anti-robot refusée : réessayez.')],
       [/Invalid TOTP|invalid.*code|code.*(invalid|expired)/i, tr('Code incorrect ou expiré : saisissez le code affiché maintenant par votre application.')],

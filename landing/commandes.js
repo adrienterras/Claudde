@@ -280,7 +280,12 @@ function fillDetail(o) {
       }
     };
     actions.appendChild(b);
-    actions.insertAdjacentHTML('beforeend', `<p class="od-note">${esc(t('Possible tant que la commande n’est pas en préparation. Le remboursement est entier.'))}</p>`);
+    // (fichier HD : tant qu'il n'est pas téléchargé ; tableau : tant qu'il n'est pas en préparation)
+    const hdIn = hdIdx(o).length > 0, digital = digitalOnly(o);
+    const rule = digital ? t('Possible tant que le fichier HD n’est pas téléchargé. Le remboursement est entier.')
+      : hdIn ? t('Possible tant que la commande n’est pas en préparation et que le fichier HD n’est pas téléchargé. Le remboursement est entier.')
+        : t('Possible tant que la commande n’est pas en préparation. Le remboursement est entier.');
+    actions.insertAdjacentHTML('beforeend', `<p class="od-note">${esc(rule)}</p>`);
   } else if (!cancelled) {
     actions.insertAdjacentHTML('beforeend', `<p class="od-note">${esc(t('Une question ? Écrivez-nous à contact@ateliergribouille.art en indiquant la référence de la commande.'))}</p>`);
   }

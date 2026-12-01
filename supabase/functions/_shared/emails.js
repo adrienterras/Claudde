@@ -175,7 +175,7 @@ export function customerEmail(status, order, visuals, opts) {
       cta: [ordersLink(order), hasHd && !order.hd_requested_at ? 'Télécharger mon fichier HD' : 'Voir ma commande'],
     } : {
       subject: `Commande ${order.ref} confirmée`, title: 'Merci pour votre commande !',
-      paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', hasGuide ? `Votre guide de découpe vous est envoyé${later ? '' : ' avec cet e-mail'} : la commande ne s’annule donc plus en ligne. Une question ? Répondez simplement à cet e-mail.` : 'Un changement d’avis ? Vous pouvez annuler la commande depuis Mes commandes, tant que nous ne l’avons pas mise en préparation.'],
+      paras: ['Nous avons bien reçu votre paiement. Nous allons imprimer et préparer votre œuvre avec soin, et nous vous écrirons dès son expédition.', hasGuide ? `Votre guide de découpe vous est envoyé${later ? '' : ' avec cet e-mail'} : la commande ne s’annule donc plus en ligne. Une question ? Répondez simplement à cet e-mail.` : `Un changement d’avis ? Vous pouvez annuler la commande depuis Mes commandes, tant que nous ne l’avons pas mise en préparation${hasHd ? ' et que le fichier HD n’est pas téléchargé' : ''}.`],
       cta: [ordersLink(order), 'Suivre ma commande'],
     },
     en_preparation: {

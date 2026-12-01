@@ -368,7 +368,7 @@
       const em = email();
       if (!em) { say(t('Indiquez d’abord votre e-mail.'), true); return; }
       // (le nouveau mot de passe se choisit dans l'atelier, qui a le formulaire)
-      busy(() => account().then((A) => A.resetPassword(em, `${location.origin}/atelier/`)), trFn`Un lien pour choisir un nouveau mot de passe a été envoyé à ${em}.`);
+      busy(() => account().then((A) => A.resetPassword(em, `${location.origin}/atelier/`)), trFn`Si un compte existe pour ${em}, un lien pour choisir un nouveau mot de passe vient d’y être envoyé.`);
     };
     magic.onclick = () => {
       const em = email();
