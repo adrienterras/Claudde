@@ -8510,6 +8510,10 @@ Réponds uniquement avec ce JSON :
     const A = window.Account;
     const box = $('account'), sec = $('account-section');
     if (!A || !A.enabled) { if (sec) sec.remove(); return; }
+    // retour du lien de confirmation de l'inscription (?bienvenue, ajouté au lien par l'inscription) : lu
+    // avant que le module des comptes ne retire de l'adresse une éventuelle erreur (lien expiré, déjà servi)
+    const welcome = /[?&]bienvenue\b/.test(location.search);
+    const welcomeFailed = welcome && /[?&#](error|error_description)=/.test(location.search + location.hash);
     A.init();
     box.hidden = false;
     const status = (t, bad) => { const el = $('acc-status'); el.textContent = t || ''; el.hidden = !t; el.classList.toggle('bad', !!bad); };
@@ -8552,6 +8556,31 @@ Réponds uniquement avec ce JSON :
         // une fois fait, l'adresse l'oublie : actualiser la page ne rouvre pas le compte
         try { const url = new URL(location.href); ['connexion', 'compte'].forEach((k) => url.searchParams.delete(k)); window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash); } catch (e) { /* ignoré */ }
       });
+    }
+    // le lien de confirmation : le panneau du compte s'ouvre et dit que l'adresse est confirmée (connecté ;
+    // ou, lien ouvert dans un autre navigateur, où la session ne s'ouvre pas : « connectez-vous »), ou que
+    // le lien n'est plus valable ; le repère quitte l'adresse
+    if (welcome) {
+      try {
+        const url = new URL(location.href);
+        url.searchParams.delete('bienvenue');
+        const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
+        if (welcomeFailed) ['error', 'error_code', 'error_description'].forEach((k) => { url.searchParams.delete(k); hash.delete(k); });
+        url.hash = hash.toString();
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      } catch (e) { /* ignoré */ }
+      let shown = false;
+      const show = () => {
+        if (shown) return;
+        shown = true;
+        const u = A.user();
+        if (!u) setMode('signin');
+        showAccount();
+        if (welcomeFailed) status(tr('Ce lien de confirmation n’est plus valable : il ne sert qu’une fois et expire après 24 heures. Si votre adresse est déjà confirmée, connectez-vous ; sinon, créez à nouveau votre compte avec la même adresse pour recevoir un nouveau lien.'), true);
+        else status(u ? tr('Adresse e-mail confirmée : votre compte est activé et vous êtes connecté.') : tr('Adresse e-mail confirmée : votre compte est activé.'));
+      };
+      A.onChange(() => setTimeout(show, 0));
+      setTimeout(show, 8000);
     }
     $('acc-close').onclick = () => openPanel(false);
     sec.addEventListener('click', (e) => { if (e.target === sec) openPanel(false); });
@@ -8622,7 +8651,7 @@ Réponds uniquement avec ce JSON :
       if (mode === 'signup') {
         busy(async () => {
           strongOrThrow(pw, { email, name: $('auth-name').value });
-          const r = await A.signUpEmail(email, pw, $('auth-name').value.trim());
+          const r = await A.signUpEmail(email, pw, $('auth-name').value.trim(), `${location.origin}${location.pathname}?bienvenue`);
           window.Atelier.track('Inscription', { via: 'email' });
           if (r.needsConfirm) { setMode('signin'); status(tr`Compte créé : confirmez votre e-mail avec le lien envoyé à ${email}, puis connectez-vous.`); }
         }, null);

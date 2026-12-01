@@ -2269,6 +2269,33 @@ test.describe('Comptes utilisateurs', () => {
     await expect(page.locator('#auth-form')).toBeVisible();
   });
 
+  test('retour du lien de confirmation (?bienvenue) : le panneau du compte dit que l’adresse est confirmée, ou que le lien a expiré', async ({ acc }) => {
+    const { page } = acc;
+    await signUpAndIn(page, 'bienvenue@example.org', 'Rouge-Soleil-42', 'Nina');
+    // l'inscription demande un lien de retour marqué, vers l'atelier
+    expect(await page.evaluate(() => window.__fake.calls.filter((c) => c[0] === 'signup-redirect').map((c) => c[1]))).toEqual([`${new URL('index.html', page.url()).origin}${new URL(page.url()).pathname}?bienvenue`]);
+    // ouvert ici : connecté
+    await page.goto('index.html?bienvenue&code=abc');
+    await page.waitForFunction(() => window.AtelierGribouille && window.Account && Account.user());
+    await expect(page.locator('#account-section')).toBeVisible();
+    await expect(page.locator('#acc-status')).toHaveText('Adresse e-mail confirmée : votre compte est activé et vous êtes connecté.');
+    await expect(page.locator('#profile-box')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => location.search)).not.toMatch(/bienvenue/);
+    // ailleurs (pas de session) : se connecter
+    await page.locator('#acc-signout').click();
+    await page.goto('index.html?bienvenue&code=abc');
+    await expect(page.locator('#account-section')).toBeVisible();
+    await expect(page.locator('#acc-status')).toHaveText('Adresse e-mail confirmée : votre compte est activé.');
+    await expect(page.locator('#auth-form')).toBeVisible();
+    await expect(page.locator('#auth-submit')).toHaveText('Se connecter');
+    // lien expiré
+    await page.goto('index.html?bienvenue&error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+    await expect(page.locator('#account-section')).toBeVisible();
+    await expect(page.locator('#acc-status')).toContainText('Ce lien de confirmation n’est plus valable');
+    await expect(page.locator('#acc-status')).toHaveClass(/bad/);
+    await expect.poll(() => page.evaluate(() => location.search + location.hash)).toBe('');
+  });
+
   test('se déconnecter pendant que l’atelier relit le compte : aucune erreur', async ({ acc }) => {
     const { page, errors } = acc;
     await signUpAndIn(page, 'deco@example.org', 'Rouge-Soleil-42', 'Déco');
