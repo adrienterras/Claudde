@@ -130,6 +130,7 @@
     'Baguette': 'Wand',
     'Sensibilité': 'Tolerance',
     'Ajouter au panier': 'Add to cart',
+    'Vous pouvez commander quand même, ou les remplacer d’abord.': 'You can still order, or replace them first.',
     'Ajouter': 'Add',
     'Partager': 'Share',
     'Outils du dessin': 'Drawing tools',

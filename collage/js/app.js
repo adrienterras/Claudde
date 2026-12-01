@@ -1739,12 +1739,15 @@
     const list = state.drawings.filter((d) => roleOf(d) !== 'off').map((d) => ({ d, q: qualityOf(d) })).filter((x) => x.q.level !== 'ok');
     const bad = list.filter((x) => x.q.level === 'bad').length;
     const box = $('quality-alert');
+    // (le même texte rappelé dans la fenêtre « Ajouter au panier »)
+    state.qualityText = !list.length ? ''
+      : bad ? (bad === 1 ? tr('1 dessin risque d’être flou à l’impression.') : tr`${bad} dessins risquent d’être flous à l’impression.`) + (list.length > bad ? ' ' + (list.length - bad === 1 ? tr('1 autre à vérifier.') : tr`${list.length - bad} autres à vérifier.`) : '')
+          : (list.length === 1 ? tr('1 dessin a une qualité à vérifier pour l’impression.') : tr`${list.length} dessins ont une qualité à vérifier pour l’impression.`);
+    state.qualityBad = bad > 0;
     if (box) {
       box.hidden = !list.length;
       box.classList.toggle('bad', bad > 0);
-      box.querySelector('span').textContent = !list.length ? ''
-        : bad ? (bad === 1 ? tr('1 dessin risque d’être flou à l’impression.') : tr`${bad} dessins risquent d’être flous à l’impression.`) + (list.length > bad ? ' ' + (list.length - bad === 1 ? tr('1 autre à vérifier.') : tr`${list.length - bad} autres à vérifier.`) : '')
-          : (list.length === 1 ? tr('1 dessin a une qualité à vérifier pour l’impression.') : tr`${list.length} dessins ont une qualité à vérifier pour l’impression.`);
+      box.querySelector('span').textContent = state.qualityText;
     }
     const note = $('export-quality');
     if (note) {
@@ -6519,6 +6522,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     if (box) box.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   $('partial-add').onclick = includeAll;
+  $('cart-add-quality-go').onclick = () => { closeModal($('cart-add')); $('quality-alert-go').click(); };
   $('quality-alert-go').onclick = () => {
     const d = (state.qualityList || [])[0];
     if (!d) return;
@@ -9214,6 +9218,11 @@ Réponds uniquement avec ce JSON :
     const box = $('cart-add'), { comp } = pending;
     box.querySelector('.cart-what img').src = pending.thumb;
     box.querySelector('.cart-what-name').textContent = pending.title;
+    // les dessins qui risquent d'être flous à l'impression : rappelés avant d'ajouter (on peut quand même)
+    const qa = $('cart-add-quality');
+    qa.hidden = !(printMode() && state.qualityText);
+    qa.classList.toggle('bad', !!state.qualityBad);
+    qa.querySelector('span').textContent = state.qualityText ? `${state.qualityText} ${tr('Vous pouvez commander quand même, ou les remplacer d’abord.')}` : '';
     // seuls les produits de l'atelier en cours (impression ou toile)
     const products = MODE_PRODUCTS[modeOf()];
     if (!products.includes(choice.product)) choice.product = products[0];

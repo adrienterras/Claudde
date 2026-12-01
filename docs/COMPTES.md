@@ -135,6 +135,9 @@ e-mails par heure. Pour qu'ils partent d'Atelier Gribouille, en français :
    - Magic Link → `lien-magique.html`
    - Reset Password → `mot-de-passe.html`
    - Change Email Address → `changement-email.html`
+   Ces fichiers ont la présentation de tous les autres e-mails de l'atelier (logo, en-tête, pied de page) :
+   ils sont générés par `node supabase/emails/generer.mjs` à partir de `supabase/functions/_shared/emails.js`
+   (à relancer après un changement de présentation, puis à recoller).
    Les variables `{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .NewEmail }}` sont celles de
    Supabase, à laisser telles quelles. Envoyez-vous un e-mail de test (créer un compte avec une
    autre adresse, ou « mot de passe oublié ») pour vérifier l'expéditeur et le rendu.

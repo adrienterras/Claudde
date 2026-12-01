@@ -1663,3 +1663,13 @@ body.sample-on #drop, body.sample-on #import-account, body.sample-on #scene-orde
 .cart-mail p { margin: 0; }
 .cart-mail-actions { display: grid; gap: 8px; }
 .cart-mail-actions .btn { justify-content: center; width: 100%; white-space: nowrap; }
+
+/* téléphone, onglet Propositions : les propositions d'abord, juste sous les onglets, sur une ligne qui défile
+   au doigt (une carte et demie de plus visible à droite dit qu'il y en a d'autres) ; toucher une carte la
+   choisit, comme avant ; l'alerte, « Nouvelles propositions » et « Enregistrer » viennent ensuite */
+@media (max-width: 860px) {
+  #compose-section > #proposals { order: -1; }
+  .proposals { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding: 10px 16px 12px; margin: 0 -16px 4px; scroll-padding-inline: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .proposals::-webkit-scrollbar { display: none; }
+  .proposals > * { flex: 0 0 40%; scroll-snap-align: start; }
+}
