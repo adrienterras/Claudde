@@ -1794,7 +1794,13 @@ test.describe('Comptes utilisateurs', () => {
     await box.locator('.cart-hd [data-size="30x40"]').click();
     await expect(box.locator('.cart-hd-margin')).toBeVisible();
     // un panier sans rien à livrer : la note le dit (pas de « livraison comprise »)
-    await page.evaluate(() => localStorage.setItem('atelier-gribouille:panier', '[]'));
+    // (le panier vidé partout : sur l'appareil et dans le compte, qui fait foi une fois connecté)
+    await page.evaluate(() => {
+      localStorage.setItem('atelier-gribouille:panier', '[]');
+      const rows = window.__fake.db.rows;
+      for (let i = rows.length - 1; i >= 0; i--) if (rows[i].meta && rows[i].meta.cart) rows.splice(i, 1);
+      localStorage.setItem('fake.rows', JSON.stringify(rows));
+    });
     await box.locator('#cart-add-ok').click();
     await expect(page.locator('#cart .cart-note')).toContainText('rien à livrer', { timeout: 60000 });
     await expect(page.locator('#cart .cart-note')).not.toContainText('livraison à domicile');
