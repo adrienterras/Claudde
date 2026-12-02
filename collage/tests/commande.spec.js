@@ -234,6 +234,23 @@ test.describe('Commandes : calcul côté serveur', () => {
     expect(mail.html).toContain('color-scheme" content="light only"');
     // (sans les compteurs : un mot, pas d'erreur)
     expect(r.recapEmail(r.recapOf({}, new Date('2026-11-30T06:10:00Z'))).text).toContain('pas encore en place');
+    // la recherche Google : absente sans la Search Console ; la veille, 7 et 28 jours, les recherches
+    expect(r.recapOf({}, new Date('2026-11-30T06:10:00Z')).recherche).toBeNull();
+    expect(mail.text).not.toContain('RECHERCHE GOOGLE');
+    const byDay = Array.from({ length: 28 }, (_, i) => ({ d: new Date(Date.parse('2026-11-02T12:00:00Z') + i * 864e5).toISOString().slice(0, 10), clicks: i % 3, impressions: 40 }));
+    const gsc = { d28: { clicks: 27, impressions: 1120, position: 14.64 }, prev: { clicks: 18 }, byDay, queries: [{ x: 'tableau dessins enfants', clicks: 6, impressions: 280 }, { x: '<b>x</b>', clicks: 1, impressions: 9 }] };
+    const g = r.recapOf({}, new Date('2026-11-30T06:10:00Z'), { recherche: gsc }).recherche;
+    expect(g.hier).toEqual({ clicks: byDay.find((x) => x.d === '2026-11-29').clicks, impressions: 40 });
+    expect(g.d7.impressions).toBe(280);
+    expect(g.evolution).toBe(50);
+    const gm = r.recapEmail(r.recapOf({}, new Date('2026-11-30T06:10:00Z'), { recherche: gsc }));
+    expect(gm.text).toContain('RECHERCHE GOOGLE');
+    expect(gm.text).toContain('28 jours : 27 clics (+50 % par rapport aux 28 jours d’avant), position moyenne 14,6');
+    expect(gm.html).toContain('Clics depuis Google hier');
+    expect(gm.html).toContain('«&nbsp;tableau dessins enfants&nbsp;»');
+    expect(gm.html).toContain('&lt;b&gt;x&lt;/b&gt;'); // (une recherche est du texte, jamais du code)
+    // la Search Console n'a pas répondu : un mot à la place
+    expect(r.recapEmail(r.recapOf({}, new Date('2026-11-30T06:10:00Z'), { recherche: { error: 'Recherche Google indisponible (403).' } })).text).toContain('Recherche Google indisponible (403).');
   });
 
   test('nettoyage du stockage : une fois par jour, par lots, au journal ; un effacement refusé s’arrête et se dit', async () => {

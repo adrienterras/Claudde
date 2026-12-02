@@ -62,8 +62,9 @@ Chaque jour à 7 h 10 (heure de Paris), un e-mail de `activite@ateliergribouille
 anastasia@ateliergribouille.art (ou la liste `RECAP_TO`, adresses séparées par des virgules, dans les secrets des fonctions) reprend l'essentiel du tableau de bord de la veille : à surveiller,
 la journée en une ligne (œuvres créées, comptes créés, ajouts au panier, commandes payées), ventes,
 commandes à préparer, actions de l'équipe, œuvres créées avec et sans compte, comptes créés (adresses
-masquées, « ca•••@gmail.com » : en entier seulement dans le tableau de bord), santé du site, parcours
-sur 30 jours.
+masquées, « ca•••@gmail.com » : en entier seulement dans le tableau de bord), recherche Google (clics de
+la veille, encore partiels, 7 et 28 jours, recherches les plus cliquées ; si la Search Console est
+branchée), santé du site, parcours sur 30 jours.
 
 - La base l'appelle (pg_cron et pg_net, tâche `recapitulatif-du-matin`, à 5 h 10 et 6 h 10 UTC) ;
   la fonction `recapitulatif` n'envoie qu'entre 7 h et 8 h à Paris, une fois par jour (marque

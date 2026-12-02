@@ -8,6 +8,7 @@ import { recapDue, recapOf, recapEmail, recapRecipients } from '../_shared/recap
 import { journal, journalFrom, errText } from '../_shared/journal.js';
 import { lastCleanup } from '../_shared/nettoyage.js';
 import { deploysOf, withCommits, githubCompare, GITHUB_REPO, GITHUB_BRANCH } from '../_shared/tableau.js';
+import { searchConsole } from '../_shared/recherche.js';
 
 journalFrom('recapitulatif');
 const env = (k: string) => Deno.env.get(k) || '';
@@ -33,12 +34,14 @@ Deno.serve(async (req) => {
     if (!recapDue(last)) return Response.json({ ok: true, sent: false });
     // (noté avant l'envoi : deux appels rapprochés n'envoient pas deux e-mails)
     await rest('POST', 'site_events', { kind: 'recap', fn: 'recapitulatif', message: 'récapitulatif du matin' }, 'return=minimal');
-    const [d, runs, nettoyage] = await Promise.all([
+    const [d, runs, nettoyage, recherche] = await Promise.all([
       rest('POST', 'rpc/admin_dashboard', {}),
       deploys().then((list) => ({ list }), (e) => ({ error: errText(e) })),
       lastCleanup(rest).catch(() => null),
+      // (la recherche Google, si la Search Console est branchée ; une panne n'empêche pas l'e-mail)
+      env('GSC_SERVICE_ACCOUNT') ? searchConsole(env).catch((e) => ({ error: `Recherche Google indisponible (${errText(e)}).` })) : Promise.resolve(null),
     ]);
-    const mail = recapEmail(recapOf(d || {}, new Date(), { deploys: (runs as any).list || [], deployError: (runs as any).error || null, nettoyage }));
+    const mail = recapEmail(recapOf(d || {}, new Date(), { deploys: (runs as any).list || [], deployError: (runs as any).error || null, nettoyage, recherche }));
     if (env('RECAP_FROM')) mail.from = env('RECAP_FROM');
     const ok = await send(recapRecipients(env('RECAP_TO')), mail);
     return Response.json({ ok: true, sent: ok });

@@ -91,6 +91,27 @@ export function recapOf(d, now = new Date(), extra = {}) {
     erreursHier: yday(s.erreurs).map((e) => ({ fn: e.fn || '', message: e.message || '', at: e.at })),
     emailsHier: yday(s.emails).map((e) => ({ what: e.what || '', ref: e.ref || '' })),
     nettoyage: nt,
+    recherche: searchRecap(extra.recherche, day),
+  };
+}
+
+// la recherche Google (Search Console, voir recherche.js) : la veille (encore partielle : Google publie
+// avec 2 à 3 jours de retard), 7 jours, 28 jours comparés aux 28 d'avant, les recherches les plus
+// cliquées ; null si la Search Console n'est pas branchée, { error } si elle n'a pas répondu
+export function searchRecap(g, day) {
+  if (!g) return null;
+  if (g.error) return { error: String(g.error) };
+  const days = Array.isArray(g.byDay) ? g.byDay : [];
+  const sum = (list, k) => list.reduce((a, x) => a + (Number(x && x[k]) || 0), 0);
+  const last7 = days.slice(-7);
+  const y = days.find((x) => x && x.d === day) || { clicks: 0, impressions: 0 };
+  const c = g.d28 || {}, p = g.prev || {};
+  return {
+    hier: { clicks: Number(y.clicks) || 0, impressions: Number(y.impressions) || 0 },
+    d7: { clicks: sum(last7, 'clicks'), impressions: sum(last7, 'impressions') },
+    d28: { clicks: Number(c.clicks) || 0, impressions: Number(c.impressions) || 0, position: c.position == null ? null : Number(c.position) },
+    evolution: p.clicks ? Math.round(((Number(c.clicks) || 0) - p.clicks) / p.clicks * 100) : null,
+    recherches: (g.queries || []).slice(0, 3).map((q) => ({ x: String(q.x || ''), clicks: Number(q.clicks) || 0, impressions: Number(q.impressions) || 0 })),
   };
 }
 
@@ -183,6 +204,17 @@ export function recapEmail(r) {
 
   const parcours = r.parcours.length ? rows(r.parcours.map((p) => [esc(p.label), n(p.n), ''])) : '';
 
+  // la recherche Google : seulement si la Search Console est branchée
+  const g = r.recherche;
+  const evo = g && !g.error && g.evolution != null ? `${g.evolution > 0 ? '+' : g.evolution < 0 ? '−' : ''}${Math.abs(g.evolution)} % par rapport aux 28 jours d’avant` : '';
+  const posTxt = g && !g.error && g.d28.position != null ? `position moyenne ${g.d28.position.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}` : '';
+  const recherche = !g ? '' : g.error ? empty(g.error) : rows([
+    ['<b>Clics depuis Google hier</b>', plural(g.hier.clicks, 'clic', 'clics'), `${plural(g.hier.impressions, 'impression', 'impressions')} · chiffres encore partiels (Google publie avec 2 à 3 jours de retard)`],
+    ['7 derniers jours', plural(g.d7.clicks, 'clic', 'clics'), plural(g.d7.impressions, 'impression', 'impressions')],
+    ['28 derniers jours', plural(g.d28.clicks, 'clic', 'clics'), esc([`${plural(g.d28.impressions, 'impression', 'impressions')}`, evo, posTxt].filter(Boolean).join(' · '))],
+    ...g.recherches.map((q) => [`<span style="font-weight:400;">«&nbsp;${esc(q.x)}&nbsp;»</span>`, plural(q.clicks, 'clic', 'clics'), `${plural(q.impressions, 'vue', 'vues')} en 28 jours`]),
+  ]);
+
   const body = [
     surveiller,
     `<tr><td style="padding:18px 0 0;">${kicker('Hier, en un coup d’œil')}</td></tr>`,
@@ -196,6 +228,7 @@ export function recapEmail(r) {
     block('Œuvres', oeuvres),
     block('Comptes', comptes),
     block('Mises en ligne d’hier', deploys),
+    recherche ? block('Recherche Google', recherche) : '',
     block('Santé du site', sante),
     parcours ? block('Parcours, 30 jours', parcours) : '',
     `<tr><td align="center" style="padding:26px 0 4px;"><a href="${SITE}/tableau-de-bord.html" style="display:inline-block;background:${C.ink};color:#ffffff;text-decoration:none;font-family:${SANS};font-size:15px;font-weight:600;padding:14px 28px;border-radius:999px;">Ouvrir le tableau de bord</a></td></tr>`,
@@ -222,6 +255,11 @@ export function recapEmail(r) {
     `Créés hier : ${n(r.comptes.n)}`, ...r.comptes.liste.map((c) => `- ${c.email} (${c.via}${c.confirme ? '' : ', non confirmée'})`),
     '', 'MISES EN LIGNE D’HIER',
     ...(r.deploys.length ? r.deploys.flatMap((x) => [`- n° ${x.n} · ${DEPLOY[x.status] || x.status}`, ...x.commits.flatMap((c) => [`  · ${c.title}`, ...(c.detail ? c.detail.split('\n').map((l) => `      ${l}`) : [])])]) : ['Aucune.']),
+    ...(g ? ['', 'RECHERCHE GOOGLE', ...(g.error ? [g.error] : [
+      `Clics hier : ${n(g.hier.clicks)} (${plural(g.hier.impressions, 'impression', 'impressions')}, chiffres encore partiels)`,
+      `7 jours : ${plural(g.d7.clicks, 'clic', 'clics')} ; 28 jours : ${plural(g.d28.clicks, 'clic', 'clics')}${evo ? ` (${evo})` : ''}${posTxt ? `, ${posTxt}` : ''}`,
+      ...g.recherches.map((q) => `- « ${q.x} » : ${plural(q.clicks, 'clic', 'clics')}, ${plural(q.impressions, 'vue', 'vues')}`),
+    ])] : []),
     '', 'SANTÉ DU SITE',
     `Erreurs hier : ${n(r.erreursHier.length)}`, ...r.erreursHier.map((e) => `- ${e.message} (${e.fn})`),
     `E-mails non partis hier : ${n(r.emailsHier.length)}`,
