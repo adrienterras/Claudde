@@ -542,4 +542,67 @@ test.describe('Tableau de bord : les sources extérieures, côté serveur', () =
     expect(a.sources).toEqual([{ x: '', n: 12 }]);
     expect(a.pays).toEqual([{ x: 'FR', n: 2010 }]);
   });
+
+  const GSC = pathToFileURL(path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'recherche.js')).href;
+  test('Search Console : jeton signé par la clé du compte de service, 28 jours comparés aux 28 d’avant, recherches, pages, appareils ; erreurs lisibles', async () => {
+    const g = await import(GSC);
+    const now = Date.parse('2026-12-02T10:00:00Z');
+    // la clé : le fichier JSON de Google, tel quel ; incomplète, refusée
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const json = JSON.stringify({ type: 'service_account', client_email: 'tableau-de-bord@atelier-gribouille.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+    expect(g.serviceAccountOf('pas du json')).toBeNull();
+    expect(g.serviceAccountOf('{"client_email":"x"}')).toBeNull();
+    const sa = g.serviceAccountOf(json);
+    expect(sa.email).toBe('tableau-de-bord@atelier-gribouille.iam.gserviceaccount.com');
+    // le jeton : une assertion RS256 vérifiable avec la clé publique, lecture seule
+    let sent = null;
+    const token = await g.googleToken(sa, async (url, o) => { sent = { url, body: o.body }; return { ok: true, json: async () => ({ access_token: 'ya29.jeton' }) }; }, now);
+    expect(token).toBe('ya29.jeton');
+    expect(sent.url).toBe('https://oauth2.googleapis.com/token');
+    const assertion = new URLSearchParams(sent.body).get('assertion');
+    const [h, pl, sig] = assertion.split('.');
+    const claims = JSON.parse(Buffer.from(pl, 'base64url').toString());
+    expect(claims).toMatchObject({ iss: sa.email, scope: 'https://www.googleapis.com/auth/webmasters.readonly', aud: 'https://oauth2.googleapis.com/token', exp: claims.iat + 3600 });
+    expect(crypto.verify('sha256', Buffer.from(`${h}.${pl}`), publicKey, Buffer.from(sig, 'base64url'))).toBe(true);
+    // les jours : 56 lus, jusqu'à la veille ; 28 montrés
+    expect(g.periodOf(now)).toEqual({ start: '2026-10-07', end: '2026-12-01' });
+    const q = g.queriesOf(now);
+    expect(q.byDate).toMatchObject({ startDate: '2026-10-07', endDate: '2026-12-01', dimensions: ['date'], dataState: 'all' });
+    expect(q.queries).toMatchObject({ startDate: '2026-11-04', dimensions: ['query'] });
+    const res = g.searchOf({
+      byDate: { rows: [
+        { keys: ['2026-10-10'], clicks: 2, impressions: 100, position: 20 },
+        { keys: ['2026-11-20'], clicks: 3, impressions: 100, position: 10 },
+        { keys: ['2026-11-30'], clicks: 1, impressions: 300, position: 6 },
+      ] },
+      queries: { rows: [{ keys: ['dessins enfants tableau'], clicks: 3, impressions: 120, position: 7.24 }] },
+      pages: { rows: [{ keys: ['https://ateliergribouille.art/idees-dessins-enfants.html'], clicks: 2, impressions: 80, position: 9 }] },
+      devices: { rows: [{ keys: ['MOBILE'], clicks: 3, impressions: 300 }, { keys: ['DESKTOP'], clicks: 1, impressions: 100 }] },
+    }, now);
+    expect(res.from).toBe('2026-11-04');
+    expect(res.to).toBe('2026-12-01');
+    expect(res.d28).toEqual({ clicks: 4, impressions: 400, ctr: 0.01, position: 7 }); // (position pondérée par les impressions)
+    expect(res.prev).toEqual({ clicks: 2, impressions: 100, ctr: 0.02, position: 20 });
+    expect(res.byDay).toHaveLength(28);
+    expect(res.byDay[27]).toEqual({ d: '2026-12-01', clicks: 0, impressions: 0 });
+    expect(res.byDay.find((d) => d.d === '2026-11-30')).toEqual({ d: '2026-11-30', clicks: 1, impressions: 300 });
+    expect(res.queries).toEqual([{ x: 'dessins enfants tableau', clicks: 3, impressions: 120, position: 7.2 }]);
+    expect(res.pages[0].x).toBe('/idees-dessins-enfants.html');
+    expect(res.devices.map((d) => d.x)).toEqual(['Téléphone', 'Ordinateur']);
+    // tout, avec un faux Google : sans clé, un message ; accès refusé, l'adresse du compte à ajouter
+    expect((await g.searchConsole(() => '', null, now)).error).toContain('GSC_SERVICE_ACCOUNT');
+    const env = (k) => (k === 'GSC_SERVICE_ACCOUNT' ? json : '');
+    const asked = [];
+    const google = (status) => async (url, o) => {
+      if (url.includes('oauth2')) return { ok: true, json: async () => ({ access_token: 't' }) };
+      asked.push([url, JSON.parse(o.body).dimensions[0], o.headers.Authorization]);
+      return { ok: status === 200, status, json: async () => ({ rows: [] }) };
+    };
+    const ok = await g.searchConsole(env, google(200), now);
+    expect(ok.d28.clicks).toBe(0);
+    expect(asked.map((a) => a[1]).sort()).toEqual(['date', 'device', 'page', 'query']);
+    expect(asked[0][0]).toBe('https://searchconsole.googleapis.com/webmasters/v3/sites/sc-domain%3Aateliergribouille.art/searchAnalytics/query');
+    expect(asked[0][2]).toBe('Bearer t');
+    await expect(g.searchConsole(env, google(403), now)).rejects.toThrow('tableau-de-bord@atelier-gribouille.iam.gserviceaccount.com');
+  });
 });

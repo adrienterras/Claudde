@@ -2015,6 +2015,8 @@ test.describe('Comptes utilisateurs', () => {
     await expect(body.locator('#tb-activite .tb-accounts')).toContainText('lou@example.org');
     await expect(body.locator('#tb-activite .tb-accounts')).toContainText('admin@example.org');
     await expect(body.locator('#tb-audience')).toContainText('Audience non branchée');
+    await expect(body.locator('#tb-recherche')).toContainText('Recherche Google non branchée');
+    await expect(body.locator('#tb-sante')).toContainText('Recherche Google (Search Console)Clé manquante');
     await expect(body.locator('#tb-sante')).toContainText('Mises en ligne illisibles');
     // (la clé serveur utilisée par les fonctions : l'ancienne tant que la nouvelle n'est pas là)
     await expect(body.locator('#tb-sante')).toContainText('Clé serveur (Supabase)Ancienne clé');

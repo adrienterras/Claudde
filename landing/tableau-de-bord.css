@@ -106,6 +106,8 @@ a.tb-watch-row:hover { background: var(--accent-soft); }
 .tb-rank li > * { position: relative; z-index: 1; }
 .tb-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .tb-cols > div { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.tb-cols-wide { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.tb-search .num { white-space: nowrap; }
 .tb-note { margin: 0; font-size: .8rem; color: var(--muted); }
 .tb-note a { color: var(--ink-2); }
 .tb-more { justify-self: start; font-size: .84rem; color: var(--accent); font-weight: 600; text-decoration: none; }

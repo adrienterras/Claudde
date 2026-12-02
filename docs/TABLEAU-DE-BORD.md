@@ -103,8 +103,8 @@ l'accès et la double authentification sont communs avec le tableau de bord : `l
 
 - `landing/tableau-de-bord.html`, `.css`, `.js` : la page.
 - `supabase/functions/tableau-de-bord` : la fonction serveur. Elle lit la base par la fonction SQL
-  `admin_dashboard()` (appelable seulement avec la clé serveur), puis GitHub et Umami si leurs clés sont
-  dans les secrets. Une source qui ne répond pas n'empêche pas les autres.
+  `admin_dashboard()` (appelable seulement avec la clé serveur), puis GitHub, Umami et la Search Console
+  (`_shared/recherche.js`) si leurs clés sont dans les secrets. Une source qui ne répond pas n'empêche pas les autres.
 - `public.site_events` (dans `supabase/schema.sql`) : le journal des erreurs des fonctions serveur et des
   e-mails non partis, écrit par les fonctions (`_shared/journal.js`), gardé 30 jours, inaccessible depuis
   le navigateur.
@@ -128,5 +128,19 @@ l'accès et la double authentification sont communs avec le tableau de bord : `l
    puis Supabase → Edge Functions → Secrets → `UMAMI_API_KEY`. (L'identifiant du site est celui de
    `collage/config.js` ; un autre site : secret `UMAMI_WEBSITE_ID`.)
 
-Sans ces deux clés, le tableau de bord marche : ces deux parties disent simplement qu'elles ne sont pas
+5. **Recherche Google (Search Console), facultatif** : clics, impressions, taux de clic et position
+   moyenne sur 28 jours (comparés aux 28 d'avant), recherches, pages et appareils. Google publie ses
+   chiffres avec 2 à 3 jours de retard.
+   - Google Cloud, projet **Atelier Gribouille** (celui de la connexion Google) → activer **Google Search
+     Console API** : https://console.cloud.google.com/apis/library/searchconsole.googleapis.com
+   - IAM et administration → **Comptes de service** → Créer un compte de service `tableau-de-bord`, sans
+     rôle → onglet **Clés** → Ajouter une clé → JSON (un fichier se télécharge).
+   - Search Console → Paramètres → **Utilisateurs et autorisations** → Ajouter un utilisateur : l'adresse
+     du compte de service (`…@atelier-gribouille.iam.gserviceaccount.com`), autorisation **Restreint**
+     (lecture seule).
+   - Supabase → Edge Functions → Secrets → nom `GSC_SERVICE_ACCOUNT`, valeur : tout le contenu du fichier
+     JSON ; puis supprimer le fichier. (La propriété lue est `sc-domain:ateliergribouille.art` ; une autre :
+     secret `GSC_SITE`.)
+
+Sans ces clés, le tableau de bord marche : ces parties disent simplement qu'elles ne sont pas
 branchées. Aucune clé ne se colle dans le code ni dans une conversation.

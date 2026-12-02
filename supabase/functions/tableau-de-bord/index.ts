@@ -1,12 +1,14 @@
 // Fonction « tableau-de-bord » : les chiffres du tableau de bord de l'administrateur
 // (tableau-de-bord.html), seulement pour l'administrateur et les comptes au rôle « tableau »,
 // connectés avec la double authentification. La base (fonction SQL admin_dashboard), puis, si leurs clés sont dans les secrets :
-// les mises en ligne (GitHub, clé en lecture seule GITHUB_TOKEN_LECTURE) et l'audience (Umami,
-// UMAMI_API_KEY). Une source qui ne répond pas n'empêche pas les autres.
+// les mises en ligne (GitHub, clé en lecture seule GITHUB_TOKEN_LECTURE), l'audience (Umami,
+// UMAMI_API_KEY) et la recherche Google (Search Console, GSC_SERVICE_ACCOUNT). Une source qui ne
+// répond pas n'empêche pas les autres.
 import { ORIGINS } from '../_shared/commande.js';
 import { rest, dashboardOf, replier, storageDelete, SERVICE_KEY_KIND } from '../_shared/supabase.js';
 import { lastCleanup, cleanupDue, cleanStorage } from '../_shared/nettoyage.js';
 import { journal, journalFrom, errText } from '../_shared/journal.js';
+import { searchConsole } from '../_shared/recherche.js';
 import { stripeMode, deploysOf, deploysToday, withCommits, githubCompare, audienceOf, lastDays, GITHUB_REPO, GITHUB_BRANCH, UMAMI_API, UMAMI_SITE } from '../_shared/tableau.js';
 
 journalFrom('tableau-de-bord');
@@ -57,19 +59,21 @@ Deno.serve(async (req) => {
   try {
     const reader = await dashboardOf(req);
     if (!reader) return reply(403, { error: 'réservé à l’équipe du site, connectée avec la double authentification' });
-    const [base, runs, aud] = await Promise.all([
+    const [base, runs, aud, gsc] = await Promise.all([
       rest('POST', 'rpc/admin_dashboard', {}),
       deploys().then((r) => ({ runs: r }), (e) => ({ error: errText(e) })),
       audience().catch((e) => ({ error: `Audience indisponible (${errText(e)}).` })),
+      searchConsole(env).catch((e) => ({ error: `Recherche Google indisponible (${errText(e)}).` })),
     ]);
     const d = base || {};
     d.ventes = Object.assign(d.ventes || {}, { stripeMode: stripeMode(env('STRIPE_SECRET_KEY')) });
     d.sante = Object.assign(d.sante || {}, {
       deploys: (runs as any).runs || [],
       deployError: (runs as any).error || null,
-      services: { cle: SERVICE_KEY_KIND, resend: !!env('RESEND_API_KEY'), umami: !!env('UMAMI_API_KEY') && !(aud as any).error, github: !!(runs as any).runs },
+      services: { cle: SERVICE_KEY_KIND, resend: !!env('RESEND_API_KEY'), umami: !!env('UMAMI_API_KEY') && !(aud as any).error, recherche: !!env('GSC_SERVICE_ACCOUNT') && !(gsc as any).error, github: !!(runs as any).runs },
     });
     d.audience = aud;
+    d.recherche = gsc;
     // les adresses des comptes créés : à l'administrateur seulement (le rôle « tableau » voit les chiffres)
     const admin = !!(reader.app_metadata && reader.app_metadata.atelier_role === 'admin');
     if (d.activite) { if (!admin) delete d.activite.derniers; d.activite.adresses = admin; }

@@ -6,6 +6,7 @@
  * - Ventes : chiffre d'affaires du jour, de 7 et 30 jours, par jour, commandes par statut, à préparer.
  * - Activité : comptes, œuvres, partages, stockage.
  * - Audience : visiteurs et pages vues (Umami), pages, provenance, pays.
+ * - Recherche Google (Search Console) : clics, impressions, taux de clic, position ; recherches, pages, appareils.
  * - Santé technique : mises en ligne (GitHub), erreurs des fonctions serveur, e-mails, services.
  *
  * Les chiffres viennent de la fonction serveur « tableau-de-bord », réservée au compte administrateur
@@ -203,6 +204,51 @@ function audience(u) {
   </section>`;
 }
 
+// la recherche Google (Search Console) : 28 jours comparés aux 28 d'avant ; Google publie ses chiffres
+// avec 2 à 3 jours de retard (les derniers jours sont encore partiels)
+const pct = (x) => `${(Number(x) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+function change(cur, prev, lowerIsBetter) {
+  if (prev == null || cur == null) return { text: 'pas de période précédente', up: false };
+  if (!prev) return { text: cur ? 'nouveau' : 'pas encore de données', up: !!cur };
+  const r = (cur - prev) / prev, up = lowerIsBetter ? r < 0 : r > 0;
+  if (Math.abs(r) < 0.005) return { text: 'stable sur 28 jours', up: false };
+  return { text: `${r > 0 ? '+' : '−'}${Math.abs(Math.round(r * 100))} % sur 28 jours`, up };
+}
+function searchRows(items, empty) {
+  if (!items || !items.length) return `<ul class="tb-list"><li class="empty">${esc(empty)}</li></ul>`;
+  const max = Math.max(...items.map((i) => Number(i.impressions) || 0), 1);
+  return `<ul class="tb-list tb-rank tb-search">${items.map((i) => `<li><i style="width:${Math.round(((Number(i.impressions) || 0) / max) * 100)}%"></i><span>${esc(i.x)}</span><span class="num">${esc(plural(i.clicks, 'clic', 'clics'))} · ${esc(num(i.impressions))} vues</span></li>`).join('')}</ul>`;
+}
+function recherche(g) {
+  if (!g || g.error) {
+    return `<section class="tb-sec" id="tb-recherche" aria-labelledby="tb-h-recherche"><h2 id="tb-h-recherche">Recherche Google</h2>
+      <p class="o-status">${esc((g && g.error) || 'Recherche Google indisponible.')}</p></section>`;
+  }
+  const c = g.d28, p = g.prev;
+  const cl = change(c.clicks, p.clicks), im = change(c.impressions, p.impressions);
+  const one = (x) => (x == null ? '—' : x.toLocaleString('fr-FR', { maximumFractionDigits: 1 }));
+  const posText = one(c.position);
+  // (la position : plus elle est basse, mieux c'est ; comparée telle quelle à celle d'avant)
+  const posSub = p.position == null ? 'pas de période précédente' : `${one(p.position)} les 28 jours d’avant`;
+  const posUp = c.position != null && p.position != null && c.position < p.position;
+  return `<section class="tb-sec" id="tb-recherche" aria-labelledby="tb-h-recherche">
+    <h2 id="tb-h-recherche">Recherche Google <small>Search Console, 28 jours jusqu’au ${esc(dayShort(g.to))}</small></h2>
+    <div class="tb-tiles">
+      ${tile('Clics depuis Google', num(c.clicks), cl.text, cl.up)}
+      ${tile('Impressions', num(c.impressions), im.text, im.up)}
+      ${tile('Taux de clic', pct(c.ctr), `${pct(p.ctr)} les 28 jours d’avant`)}
+      ${tile('Position moyenne', posText, posSub, posUp)}
+    </div>
+    ${bars(g.byDay, 'clicks', 'Clics depuis Google par jour')}
+    <p class="tb-note">Google publie ses chiffres avec 2 à 3 jours de retard : les derniers jours sont encore partiels. Position : 1 = premier résultat.</p>
+    <p class="tb-sub">Recherches qui mènent au site</p>${searchRows(g.queries, 'Aucune recherche ces 28 derniers jours.')}
+    <div class="tb-cols tb-cols-wide">
+      <div><p class="tb-sub">Pages trouvées sur Google</p>${searchRows(g.pages, 'Aucune page vue ces 28 derniers jours.')}</div>
+      <div><p class="tb-sub">Appareils</p>${searchRows(g.devices, 'Rien pour l’instant.')}</div>
+    </div>
+  </section>`;
+}
+
 // les œuvres créées, avec ou sans compte, et le parcours sur 30 jours : des compteurs anonymes de la base
 // (count_usage ; aucune œuvre ni personne n'est vue : sans compte, l'œuvre reste dans le navigateur)
 function oeuvresAnonymes(o) {
@@ -258,6 +304,7 @@ function sante(s, v) {
       ${one('Paiement (Stripe)', v.stripeMode === 'live' ? true : v.stripeMode === 'test' ? 'test' : false, 'En service', 'Non configuré')}
       ${one('E-mails (Resend)', svc.resend, 'En service', 'Clé manquante')}
       ${one('Audience (Umami)', svc.umami, 'Branchée', 'Clé manquante')}
+      ${one('Recherche Google (Search Console)', svc.recherche, 'Branchée', 'Clé manquante')}
       ${one('Mises en ligne (GitHub)', svc.github, 'Branchées', 'Clé manquante')}
     </ul>
   </section>`;
@@ -266,7 +313,7 @@ function sante(s, v) {
 export function render(d, opts) {
   const body = $('tb-body');
   body.innerHTML = `<section class="tb-sec" aria-labelledby="tb-h-watch"><h2 id="tb-h-watch">À surveiller${opts && opts.example ? '<span class="tb-example">Données d’exemple</span>' : ''}</h2>${watchRows(d)}</section>
-    ${ventes(d.ventes, opts)}${activite(d.activite)}${audience(d.audience)}${sante(d.sante || {}, d.ventes || {})}`;
+    ${ventes(d.ventes, opts)}${activite(d.activite)}${audience(d.audience)}${recherche(d.recherche)}${sante(d.sante || {}, d.ventes || {})}`;
   body.hidden = false;
   $('tb-when').textContent = `Mis à jour ${when(d.at)}`;
   wireCharts(body);
