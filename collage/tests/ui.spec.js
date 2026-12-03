@@ -518,11 +518,38 @@ test.describe('Mise en scène de près (téléphone)', () => {
     await ctx.close();
   });
 
-  test('ordinateur : pas de loupe sur la mise en scène', async ({ page }) => {
-    await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };" }));
-    await page.goto('index.html?mode=impression&exemple');
-    await page.waitForFunction(() => window.AtelierGribouille && AtelierGribouille.state.proposals && document.getElementById('progress').hidden, null, { timeout: 120000 });
-    await expect(page.locator('#scene-zoom-open')).toBeHidden();
+  test('ordinateur : la loupe de la mise en scène et celle de « Ajouter au panier » ouvrent la vue de près (molette, Échap)', async ({ app }) => {
+    test.setTimeout(180000);
+    const { page } = app;
+    await app.import(['page-cutout.png', 'page-two.png']);
+    // la mise en scène : la loupe ouvre la vue de près ; la molette rapproche ; Échap ne ferme qu'elle
+    await page.locator('#scene-open').click();
+    await expect(page.locator('#scene-modal')).toBeVisible();
+    await page.waitForFunction(() => !!document.getElementById('scene-canvas')._art);
+    await expect(page.locator('#scene-zoom-open')).toBeVisible();
+    await page.locator('#scene-zoom-open').click();
+    await expect(page.locator('#scene-zoom')).toBeVisible();
+    await expect(page.locator('.scene-zoom-hint')).toContainText('Molette pour zoomer');
+    const z0 = await page.evaluate(() => AtelierGribouille.sceneZoom.z);
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(0, -300);
+    await expect.poll(() => page.evaluate(() => AtelierGribouille.sceneZoom.z)).toBeGreaterThan(z0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#scene-zoom')).toBeHidden();
+    await expect(page.locator('#scene-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#scene-modal')).toBeHidden();
+    // la fenêtre « Ajouter au panier » : sa loupe montre l'œuvre avec les options choisies
+    await page.locator('.order-cta-desk').click();
+    await expect(page.locator('#cart-add')).toBeVisible();
+    await page.waitForFunction(() => !!document.getElementById('cart-scene')._art);
+    await page.locator('#cart-zoom-open').click();
+    await expect(page.locator('#scene-zoom')).toBeVisible();
+    expect(await page.locator('#scene-zoom-canvas').evaluate((c) => c.width > 0)).toBe(true);
+    await page.locator('#scene-zoom-close').click();
+    await expect(page.locator('#scene-zoom')).toBeHidden();
+    await expect(page.locator('#cart-add')).toBeVisible();
+    await expect(page.locator('#cart-zoom-open')).toBeFocused();
   });
 });
 

@@ -468,7 +468,7 @@ body.stage-full .stage-cta { display: none; }
 @media (max-width: 860px) {
   .cart-add-card { flex-direction: column; align-items: stretch; gap: 16px; }
   .cart-add-main, .cart-scene { flex: none; }
-  .cart-scene { position: static; }
+  .cart-scene { position: relative; }
   #cart-scene { height: min(92vw, 460px); }
 }
 .cart-what { display: flex; align-items: center; gap: 12px; }
@@ -1054,7 +1054,6 @@ body.mode-toile .scene-modal .scene-size { display: none !important; }
 @media (min-width: 861px) { .resume-saved + .new-work { margin-top: 6px; } }
 .scene-zoom-open { position: absolute; right: 8px; bottom: 8px; width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.88); color: #2b2420; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); cursor: zoom-in; }
 .scene-zoom-open .ico { width: 20px; height: 20px; }
-@media (min-width: 861px) { .scene-zoom-open { display: none; } }
 @media (max-width: 860px) { .scene-canvas { cursor: zoom-in; } }
 .scene-zoom { position: fixed; inset: 0; z-index: 950; background: #15110e; overflow: hidden; touch-action: none; overscroll-behavior: contain; }
 .scene-zoom[hidden] { display: none; }

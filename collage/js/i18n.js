@@ -486,6 +486,7 @@
     'Corrigez d’abord : {0}': 'Fix this first: {0}',
     'La mise en scène, de près': 'The room view, up close',
     'Pincez pour zoomer · touchez deux fois pour rapprocher': 'Pinch to zoom · double-tap to zoom in',
+    'Molette pour zoomer · glissez pour déplacer · double-clic pour rapprocher': 'Scroll to zoom · drag to move · double-click to zoom in',
     'Changer de langue recharge la page : les dessins importés devront être réimportés. Continuer ?': 'Switching language reloads the page: the imported drawings will have to be imported again. Continue?',
 
     // ---------- app.js ----------

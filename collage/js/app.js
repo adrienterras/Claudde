@@ -6084,7 +6084,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
       const { vw, vh, dpr } = zoomBox();
       const c = (Z.sharp && Z.sharp.canvas) || document.createElement('canvas');
       try {
-        const ok = drawRoomScene({ canvas: c, width: Math.round(vw * Z.z * dpr), aspect: Z.aspect, view: { x: Math.round(-Z.tx * dpr), y: Math.round(-Z.ty * dpr), w: Math.round(vw * dpr), h: Math.round(vh * dpr) } });
+        const ok = Z.draw({ canvas: c, width: Math.round(vw * Z.z * dpr), aspect: Z.aspect, view: { x: Math.round(-Z.tx * dpr), y: Math.round(-Z.ty * dpr), w: Math.round(vw * dpr), h: Math.round(vh * dpr) } });
         if (!ok) return;
       } catch (e) { console.error(e); return; }
       Z.sharp = { canvas: c, z: Z.z, tx: Math.round(-Z.tx * dpr) / -dpr, ty: Math.round(-Z.ty * dpr) / -dpr, dpr };
@@ -6098,7 +6098,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
   // relus depuis leur fichier d'origine en haute définition (comme pour l'export, hydrateHD), à la
   // finesse que demande ce zoom, puis la vue est repeinte avec. Rendu à la fermeture (releaseHD).
   function sceneZoomHD() {
-    const Z = sceneZoom, comp = state.comp, el = $('scene-zoom');
+    const Z = sceneZoom, comp = Z.comp || state.comp, el = $('scene-zoom');
     if (!comp || Z.hdBusy || el.hidden || !Z.art || Z.z < Z.z0 * 1.8 || Z.pts.size) return;
     const { vw, vh, dpr } = zoomBox(), a = Z.art;
     // pixels de l'écran par centimètre de l'œuvre (un peu surestimé : le cadre et le passe-partout
@@ -6159,10 +6159,18 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     Z.ty = vh / 2 - (a.y + a.h / 2) * (vw / Z.aspect) * Z.z;
     sceneZoomApply(true);
   }
-  function openSceneZoom() {
-    const small = $('scene-canvas');
-    if (!state.comp || !small.width || !small._art) return;
+  // la vue de près de la mise en scène (src : 'cart', celle de la fenêtre « Ajouter au panier », avec les
+  // options choisies — format, cadre, passe-partout, bordure ; sinon celle de l'étape Mise en scène)
+  function openSceneZoom(src) {
+    const cart = src === 'cart';
+    const small = cart ? $('cart-scene') : $('scene-canvas');
+    const spec = cart ? cartSceneSpec() : null;
+    if (!(cart ? spec && spec.comp : state.comp) || !small.width || !small._art) return;
     const el = $('scene-zoom'), Z = sceneZoom;
+    Z.draw = cart ? (out) => { const room = sceneRoom(); if (!roomReady(room)) return false; paintRoom(out.canvas, out, room, spec); return true; } : drawRoomScene;
+    Z.comp = cart ? spec.comp : null;
+    Z.small = small;
+    Z.opener = cart ? $('cart-zoom-open') : $('scene-zoom-open');
     el.hidden = false;
     document.body.classList.add('scene-zoom-on');
     Z.aspect = small.width / small.height;
@@ -6175,11 +6183,13 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
       const c = document.createElement('canvas');
       const pw = Math.max(small.width, Math.min(2048, Math.round(zoomBox().vw * zoomBox().dpr * 2)));
       c.width = pw; c.height = Math.round(pw / Z.aspect);
-      if (drawRoomScene({ canvas: c, width: pw })) { Z.preview = c; if (c._art) Z.art = c._art; }
+      if (Z.draw({ canvas: c, width: pw, aspect: Z.aspect })) { Z.preview = c; if (c._art) Z.art = c._art; }
     } catch (e) { console.error(e); }
     sceneZoomOnArt();
     $('scene-zoom-close').focus({ preventScroll: true });
     const hint = el.querySelector('.scene-zoom-hint');
+    // (souris ou pavé tactile : la molette et le glisser ; écran tactile : les doigts)
+    hint.textContent = window.matchMedia('(pointer: fine)').matches ? tr('Molette pour zoomer · glissez pour déplacer · double-clic pour rapprocher') : tr('Pincez pour zoomer · touchez deux fois pour rapprocher');
     hint.classList.remove('gone');
     clearTimeout(Z.hintTimer);
     Z.hintTimer = setTimeout(() => hint.classList.add('gone'), 3500);
@@ -6193,7 +6203,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     cancelAnimationFrame(Z.raf);
     Z.pts.clear(); Z.pinch = null;
     // (mémoire du téléphone rendue)
-    if (Z.preview && Z.preview !== $('scene-canvas')) Z.preview.width = Z.preview.height = 0;
+    if (Z.preview && Z.preview !== Z.small) Z.preview.width = Z.preview.height = 0;
     if (Z.sharp) Z.sharp.canvas.width = Z.sharp.canvas.height = 0;
     Z.preview = null; Z.sharp = null;
     const cv = $('scene-zoom-canvas'); cv.width = cv.height = 0;
@@ -6201,17 +6211,20 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     // pendant une relecture, qui s'en charge en finissant)
     if (!Z.hdBusy) { releaseHD(); state.bgCache = null; }
     document.body.classList.remove('scene-zoom-on');
-    $('scene-zoom-open').focus({ preventScroll: true });
+    Z.comp = null;
+    if (Z.opener) Z.opener.focus({ preventScroll: true });
   }
-  $('scene-zoom-open').addEventListener('click', openSceneZoom);
+  $('scene-zoom-open').addEventListener('click', () => openSceneZoom());
+  $('cart-zoom-open').addEventListener('click', () => openSceneZoom('cart'));
   $('scene-canvas').addEventListener('click', () => { if (mobileQuery.matches) openSceneZoom(); });
+  $('cart-scene').addEventListener('click', () => { if (mobileQuery.matches) openSceneZoom('cart'); });
   $('scene-zoom-close').addEventListener('click', closeSceneZoom);
   // Enregistrer l'image telle qu'affichée : la zone visible de la mise en scène, rendue nette, au double
   // de la finesse de l'écran (4096 px au plus), en JPEG ; sur téléphone, une fenêtre propose
   // « Enregistrer dans Photos » (voir saveFile)
   async function saveSceneZoomView() {
     const Z = sceneZoom, btn = $('scene-zoom-save');
-    if ($('scene-zoom').hidden || !state.comp || btn.disabled) return;
+    if ($('scene-zoom').hidden || !(Z.comp || state.comp) || btn.disabled) return;
     btn.disabled = true;
     const busy = $('scene-zoom-busy'), busyText = busy.textContent;
     busy.textContent = tr('Préparation de l’image…');
@@ -6221,7 +6234,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     try {
       const { vw, vh, dpr } = zoomBox();
       const k = Math.min(dpr * 2, 4096 / Math.max(vw, vh));
-      const ok = drawRoomScene({ canvas: c, width: Math.round(vw * Z.z * k), aspect: Z.aspect, view: { x: Math.round(-Z.tx * k), y: Math.round(-Z.ty * k), w: Math.round(vw * k), h: Math.round(vh * k) } });
+      const ok = Z.draw({ canvas: c, width: Math.round(vw * Z.z * k), aspect: Z.aspect, view: { x: Math.round(-Z.tx * k), y: Math.round(-Z.ty * k), w: Math.round(vw * k), h: Math.round(vh * k) } });
       if (!ok) throw new Error('rendu');
       const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
       if (!blob) throw new Error('toBlob');
@@ -6237,7 +6250,8 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     }
   }
   $('scene-zoom-save').addEventListener('click', saveSceneZoomView);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('scene-zoom').hidden) closeSceneZoom(); });
+  // (Échap ne ferme que la vue de près : la fenêtre en dessous reste ouverte)
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('scene-zoom').hidden) { e.stopImmediatePropagation(); closeSceneZoom(); } });
   (() => {
     const el = $('scene-zoom'), Z = sceneZoom;
     const pos = (e) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };

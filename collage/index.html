@@ -590,7 +590,7 @@
   <!-- téléphone : la mise en scène en plein écran, pour voir l'œuvre de près (pincer, glisser, toucher deux fois) -->
   <section id="scene-zoom" class="scene-zoom" hidden role="dialog" aria-modal="true" aria-label="La mise en scène, de près">
     <canvas id="scene-zoom-canvas" class="scene-zoom-canvas" role="img" aria-label="L’œuvre accrochée dans un salon, à sa taille réelle"></canvas>
-    <button type="button" id="scene-zoom-close" class="acc-close scene-zoom-close" aria-label="Fermer">×</button>
+    <button type="button" id="scene-zoom-close" class="acc-close scene-zoom-close" data-close aria-label="Fermer">×</button>
     <!-- enregistrer l'image telle qu'affichée (la vue de près, à la finesse de l'écran) -->
     <button type="button" id="scene-zoom-save" class="acc-close scene-zoom-close scene-zoom-save" title="Enregistrer cette image" aria-label="Enregistrer cette image"><svg class="ico"><use href="#i-download"/></svg></button>
     <p class="scene-zoom-hint">Pincez pour zoomer · touchez deux fois pour rapprocher</p>
@@ -682,7 +682,7 @@
     <div class="acc-card cart-card cart-add-card">
       <button type="button" class="acc-close" data-close aria-label="Fermer">×</button>
       <!-- la mise en scène de l'article choisi (taille, cadre, passe-partout) : à gauche, au-dessus sur téléphone -->
-      <div class="cart-scene"><canvas id="cart-scene" role="img" aria-label="Mise en scène de l’œuvre"></canvas></div>
+      <div class="cart-scene"><canvas id="cart-scene" role="img" aria-label="Mise en scène de l’œuvre"></canvas><button type="button" id="cart-zoom-open" class="scene-zoom-open" title="Voir l’œuvre de près" aria-label="Voir l’œuvre de près"><svg class="ico"><use href="#i-zoom"/></svg></button></div>
       <div class="cart-add-main">
       <h2 id="cart-add-title" class="acc-title">Ajouter au panier</h2>
       <button type="button" id="cart-add-view" class="link cart-add-view" hidden>Voir mon panier</button>
