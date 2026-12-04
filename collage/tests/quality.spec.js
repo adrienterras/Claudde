@@ -84,6 +84,36 @@ test.describe('Qualité pour l’impression', () => {
     expect(app.errors).toEqual([]);
   });
 
+  test('téléphone, « Ajouter au panier » : « Voir lesquels » ouvre l’onglet Dessins en entier, le dessin à revoir sélectionné', async ({ browser }) => {
+    test.setTimeout(180000);
+    const { fixture } = require('./helpers');
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };" }));
+    await page.goto('index.html?mode=impression');
+    await page.waitForFunction(() => window.AtelierGribouille);
+    await page.setInputFiles('#file', ['noscale-small.jpg', 'scan-300dpi.jpg'].map(fixture));
+    await page.waitForFunction(() => AtelierGribouille.state.comp && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    const i = await page.evaluate(() => AtelierGribouille.state.drawings.findIndex((d) => /noscale-small/.test(d.name)));
+    await page.evaluate((i) => { const d = AtelierGribouille.state.drawings[i]; d.sizeCm = 29.7; d.sizeMode = 'manual'; AtelierGribouille.state.current = null; }, i);
+    await page.evaluate(() => AtelierGribouille.regenerate());
+    await page.evaluate(() => document.getElementById('add-cart').click());
+    await expect(page.locator('#cart-add-quality')).toBeVisible();
+    await page.locator('#cart-add-quality-go').click();
+    await expect(page.locator('#cart-add')).toBeHidden();
+    await expect(page.locator('#sheet-tabs [data-tab="drawings-section"]')).toHaveClass(/on/);
+    await expect(page.locator('body')).toHaveClass(/sheet-tall/);
+    await expect(page.locator('#detail')).toBeVisible();
+    await expect(page.locator('#detail .quality.bad')).toBeVisible();
+    expect(await page.evaluate((i) => AtelierGribouille.state.current === AtelierGribouille.state.drawings[i], i)).toBe(true);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.querySelector('.panel').scrollTop)).toBe(0);
+    // un autre onglet : le tiroir reprend sa hauteur
+    await page.locator('#sheet-tabs [data-tab="compose-section"]').click();
+    await expect(page.locator('body')).not.toHaveClass(/sheet-tall/);
+    await ctx.close();
+  });
+
   test('« Importer une meilleure version » : le nouveau fichier remplace le dessin, à la même place sur l’œuvre', async ({ app }) => {
     const { page } = app;
     const { fixture } = require('./helpers');

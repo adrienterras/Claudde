@@ -6541,9 +6541,21 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
   $('quality-alert-go').onclick = () => {
     const d = (state.qualityList || [])[0];
     if (!d) return;
-    const sec = $('drawings-section');
-    if (mobileQuery.matches) selectTab('drawings-section'); else if (sec._expand) sec._expand();
     state.current = d;
+    // téléphone : l'onglet Dessins, le tiroir déplié en entier, la fiche du dessin ouverte sous « Ajouter
+    // des dessins » (en haut de l'onglet) ; un autre onglet ramène le tiroir à sa hauteur normale
+    if (mobileQuery.matches) {
+      setStageFull(false);
+      selectTab('drawings-section');
+      document.body.classList.add('sheet-tall');
+      autoTall = true;
+      refreshLists();
+      const panel = document.querySelector('.panel');
+      if (panel) requestAnimationFrame(() => { panel.scrollTop = 0; });
+      return;
+    }
+    const sec = $('drawings-section');
+    if (sec._expand) sec._expand();
     refreshLists();
     const box = $('detail');
     if (box) setTimeout(() => box.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
