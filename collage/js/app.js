@@ -8588,7 +8588,16 @@ Réponds uniquement avec ce JSON :
       sec.hidden = !open;
       $('acc-menu').setAttribute('aria-expanded', open ? 'true' : 'false');
       document.body.classList.toggle('acc-open', open);
-      if (open) { const first = sec.querySelector('input:not([hidden]):not([type=hidden])'); if (first && window.matchMedia('(min-width: 601px)').matches) setTimeout(() => first.focus(), 50); }
+      // ordinateur : le curseur dans le premier champ visible, un instant après l'ouverture — sauf si l'on
+      // est déjà dans un champ du panneau (la saisie commencée irait ailleurs, dans le prénom)
+      if (open && window.matchMedia('(min-width: 601px)').matches) {
+        setTimeout(() => {
+          const now = document.activeElement;
+          if (sec.hidden || (now && sec.contains(now) && /^(INPUT|TEXTAREA|SELECT)$/.test(now.tagName))) return;
+          const first = [...sec.querySelectorAll('input:not([type=hidden])')].find((i) => i.offsetParent !== null);
+          if (first) first.focus();
+        }, 50);
+      }
     };
     $('acc-open').onclick = () => openPanel(true);
     $('acc-menu').onclick = () => openPanel(sec.hidden);

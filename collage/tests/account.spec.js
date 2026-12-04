@@ -2273,6 +2273,24 @@ test.describe('Comptes utilisateurs', () => {
     expect(await page.evaluate(() => window.__fake.db.rows.filter((r) => r.meta && r.meta.ordered).length)).toBe(1);
   });
 
+  test('panneau du compte : le curseur placé à l’ouverture ne quitte pas un champ déjà choisi (la saisie n’atterrit pas dans le prénom)', async ({ acc }) => {
+    const { page } = acc;
+    // ouvert, « Créer un compte » choisi et l'e-mail cliqué tout de suite : le curseur y reste
+    const active = await page.evaluate(() => new Promise((res) => {
+      document.getElementById('acc-open').click();
+      document.querySelector('.auth-tabs [data-mode="signup"]').click();
+      document.getElementById('auth-email').focus();
+      setTimeout(() => res(document.activeElement && document.activeElement.id), 200);
+    }));
+    expect(active).toBe('auth-email');
+    await page.fill('#auth-email', 'vite@example.org');
+    await expect(page.locator('#auth-name')).toHaveValue('');
+    // ouvert sans rien toucher : le curseur va dans le premier champ, comme avant (ici le prénom : « Créer un compte »)
+    await page.locator('#acc-close').click();
+    await page.locator('#acc-open').click();
+    await expect(page.locator('#auth-name')).toBeFocused();
+  });
+
   test('venu de l’en-tête du site : ?connexion ouvre le panneau de connexion ; ?compte, connecté, le profil', async ({ acc }) => {
     const { page } = acc;
     await page.goto('index.html?connexion');
