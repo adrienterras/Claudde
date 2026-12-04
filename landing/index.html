@@ -206,6 +206,11 @@
     .duo-steps li { position: relative; padding-left: 44px; color: var(--ink-2); font-size: .95rem; }
     .duo-steps li::before { counter-increment: duo; content: counter(duo); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: .85rem; }
     .duo-steps b { display: block; color: var(--ink); font-weight: 600; }
+    /* (trois façons de faire, pas des étapes : une icône à la place du numéro) */
+    .duo-ways li::before { content: none; }
+    .way-ico { position: absolute; left: 0; top: -2px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+    .way-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .duo-note { margin: -14px 0 26px; font-size: .85rem; color: var(--muted); }
     .duo { display: block; width: 100%; height: auto; }
     @media (max-width: 900px) {
       .hero { grid-template-columns: 1fr; padding-top: 40px; gap: 36px; }
@@ -373,14 +378,15 @@
     <section id="telephone">
       <div class="wrap duo-sec">
         <div>
-          <p class="kicker">Du téléphone à l’ordinateur</p>
-          <h2>Photographiez sur le téléphone, composez sur l’ordinateur</h2>
-          <p class="lead">Pas besoin de scanner : l’atelier ouvre l’appareil photo du téléphone et vous dit si chaque photo est bonne. Vous retrouvez ensuite l’œuvre sur l’ordinateur, sur grand écran, pour la peaufiner tranquillement.</p>
-          <ol class="duo-steps">
-            <li><b>Sur le téléphone, connectez-vous avec votre compte gratuit.</b>Il garde vos photos et l’œuvre en cours automatiquement.</li>
-            <li><b>Touchez « Ajouter des dessins », puis « Prendre une photo ».</b>Cadrez la feuille : l’atelier vérifie qu’elle est entière, nette et bien éclairée, et vous dit quand prendre la photo.</li>
-            <li><b>Ouvrez l’atelier sur l’ordinateur, avec le même compte.</b>Il vous propose de reprendre l’œuvre là où vous l’avez laissée : déplacez, agrandissez, choisissez le cadre, puis commandez.</li>
-          </ol>
+          <p class="kicker">Téléphone, ordinateur, ou les deux</p>
+          <h2>Commencez où vous voulez, retrouvez vos œuvres partout</h2>
+          <p class="lead">L’atelier marche aussi bien sur le téléphone que sur l’ordinateur. Avec un compte gratuit, vos œuvres s’enregistrent d’elles-mêmes : vous les retrouvez sur tous vos appareils, là où vous les avez laissées.</p>
+          <ul class="duo-steps duo-ways">
+            <li><span class="way-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></svg></span><b>Tout sur le téléphone.</b>Photographiez les dessins sur la table : l’atelier vous dit si chaque photo est bonne. Composez, choisissez le cadre et commandez, sans bouger du canapé.</li>
+            <li><span class="way-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="1.8"/><path d="M8.5 20h7M12 16.5V20"/></svg></span><b>Tout sur l’ordinateur.</b>Importez vos scans ou vos photos, et peaufinez l’œuvre sur grand écran.</li>
+            <li><span class="way-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="9.5" rx="1.5"/><path d="M6 18h6M9 14.5V18"/><rect x="15" y="9" width="7" height="12" rx="1.6"/></svg></span><b>Les deux.</b>Photographiez sur le téléphone, reprenez sur l’ordinateur, ou l’inverse : avec le même compte, l’œuvre vous attend, prête à continuer.</li>
+          </ul>
+          <p class="duo-note">Sans compte, l’œuvre reste sur l’appareil où vous l’avez créée.</p>
           <!-- (sans ?nouveau : l'atelier propose de reprendre l'œuvre du compte, comme promis juste au-dessus) -->
           <a class="btn btn-primary" href="atelier/" target="_blank" rel="noopener">Ouvrir l’atelier</a>
         </div>
