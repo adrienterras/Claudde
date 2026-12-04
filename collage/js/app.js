@@ -7124,7 +7124,8 @@ Réponds uniquement avec ce JSON :
   // rangée dans Mes œuvres, et rien du compte ne se rouvre à sa place)
   // rec : l'œuvre en cours de cet appareil (brouillon), ou, rien ici, la plus récente du compte (une
   // fiche courte de la liste : onResume la rouvre, sinon c'est le brouillon qui est repris)
-  function offerResume(rec, onResume) {
+  // (onNew : ce que fait « Commencer une nouvelle œuvre » ; par défaut, l'œuvre en cours est rangée)
+  function offerResume(rec, onResume, onNew) {
     const m = $('resume-modal');
     if (!m) return;
     const name = rec.workName || rec.name || defaultWorkName();
@@ -7133,7 +7134,7 @@ Réponds uniquement avec ce JSON :
     const img = $('resume-thumb'), thumb = safeData(rec.thumb);
     if (img) { img.parentElement.hidden = !thumb; if (thumb) img.src = thumb; }
     $('resume-yes').onclick = () => { closeModal(m); window.Atelier.track('Reprendre'); if (onResume) onResume(); else resumeDraft(true); };
-    $('resume-new').onclick = async () => { closeModal(m); window.Atelier.track('Nouvelle œuvre (retour)'); lsSet(NEW_KEY, '1'); await setDraftAside(); };
+    $('resume-new').onclick = async () => { closeModal(m); window.Atelier.track('Nouvelle œuvre (retour)'); if (onNew) { await onNew(); return; } lsSet(NEW_KEY, '1'); await setDraftAside(); };
     openModal(m);
   }
   async function resumeDraft(manual) {
@@ -9266,6 +9267,19 @@ Réponds uniquement avec ce JSON :
     el.addEventListener('click', (e) => { if (e.target === el) closeModal(el); });
     el.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(el); });
   });
+  // « Continuer mes créations » (panier) : le panier se ferme et la fenêtre « Reprendre votre œuvre ? »
+  // s'ouvre, avec l'œuvre en cours — la reprendre (rien ne bouge si elle est déjà affichée), ou en
+  // commencer une nouvelle (elle reste dans Mes œuvres) ; sans œuvre en cours, le panier se ferme seulement
+  $('cart-continue').onclick = async () => {
+    closeModal($('cart'));
+    if (state.comp && state.drawings.length && !onlySamples() && !state.copyOf) { clearTimeout(draftTimer); await saveDraft().catch(() => {}); }
+    const rec = await dbGet(DRAFT_ID).catch(() => null);
+    if (!rec || !rec.drawings || !rec.drawings.length || onlySamples()) return;
+    // l'œuvre déjà affichée : la reprendre ne change rien ; une nouvelle la range dans Mes œuvres
+    // (comme le bouton « Nouvelle œuvre ») ; l'atelier vide : la reprendre la rouvre
+    if (state.drawings.length) offerResume(rec, () => {}, () => startOver());
+    else offerResume(rec);
+  };
 
   // le cadre d'une composition : celui choisi quand elle a été composée ; sinon celui dont l'impression
   // (sans ou avec passe-partout) a sa taille ; sinon le plus proche par le grand côté

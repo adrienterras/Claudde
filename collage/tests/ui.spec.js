@@ -1425,6 +1425,38 @@ test.describe('Panier', () => {
     await expect.poll(dialogState).toBe(null);
     expect(app.errors).toEqual([]);
   });
+  test('« Continuer mes créations » : le panier se ferme et propose de reprendre l’œuvre en cours ou d’en commencer une nouvelle', async ({ app }) => {
+    test.setTimeout(180000);
+    const { page } = app;
+    await app.import(['page-cutout.png', 'page-two.png']);
+    const n = await page.evaluate(() => AtelierGribouille.state.drawings.length);
+    await page.locator('.order-cta-desk').click();
+    await page.locator('#cart-add-ok').click();
+    await expect(page.locator('#cart')).toBeVisible();
+    // reprendre : l'œuvre reste affichée, telle quelle
+    await page.locator('#cart-continue').click();
+    await expect(page.locator('#cart')).toBeHidden();
+    await expect(page.locator('#resume-modal')).toBeVisible();
+    await expect(page.locator('#resume-text')).toContainText(`${n} dessins`);
+    await page.locator('#resume-yes').click();
+    await expect(page.locator('#resume-modal')).toBeHidden();
+    expect(await page.evaluate(() => AtelierGribouille.state.drawings.length)).toBe(n);
+    // une nouvelle : l'atelier se vide, l'œuvre est gardée dans Mes œuvres
+    await page.locator('.cart-btn-desk').click();
+    await expect(page.locator('#cart')).toBeVisible();
+    await page.locator('#cart-continue').click();
+    await expect(page.locator('#resume-modal')).toBeVisible();
+    await page.locator('#resume-new').click();
+    await expect(page.locator('#resume-modal')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => AtelierGribouille.state.drawings.length)).toBe(0);
+    // sans œuvre en cours : le panier se ferme seulement
+    await page.locator('.cart-btn-desk').click();
+    await page.locator('#cart-continue').click();
+    await expect(page.locator('#cart')).toBeHidden();
+    await page.waitForTimeout(500);
+    await expect(page.locator('#resume-modal')).toBeHidden();
+    expect(app.errors).toEqual([]);
+  });
   test('ajouter des propositions, régler, retirer, retrouver après rechargement, revoir et commander', async ({ page }) => {
     test.setTimeout(240000);
     const { fixture } = require('./helpers');
