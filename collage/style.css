@@ -475,6 +475,8 @@ body.stage-full .stage-cta { display: none; }
 .cart-what img { width: 84px; height: 60px; object-fit: contain; background: var(--surface-2); border-radius: 8px; }
 .cart-what p { margin: 0; display: grid; gap: 2px; }
 .cart-what small { color: var(--muted); font-size: 0.8rem; }
+/* (téléphone : la mise en scène au-dessus montre déjà l'œuvre ; ses choix suivent directement) */
+@media (max-width: 860px) { .cart-what { display: none; } }
 .cart-products { display: grid; gap: 8px; }
 .cart-prod { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
 .cart-prod.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
