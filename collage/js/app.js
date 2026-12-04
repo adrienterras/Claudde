@@ -6026,12 +6026,13 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
   });
   function openSceneModal() {
     if (!state.comp) return;
-    // téléphone : la mise en scène vit dans l'onglet Tailles (tiroir déplié en grand), on y va
+    // téléphone : la mise en scène vit dans l'onglet Tailles (tiroir déplié en grand), on y va, en haut
+    // de l'onglet : le cadre, le passe-partout et l'orientation, puis la mise en scène dessous
     if (mobileQuery.matches) {
       setStageFull(false);
       selectTab('sizes-section');
-      const box = $('scene-box');
-      if (box && !box.hidden) requestAnimationFrame(() => box.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+      const panel = document.querySelector('.panel');
+      if (panel) requestAnimationFrame(() => { panel.scrollTop = 0; });
       return;
     }
     syncSceneFormat();

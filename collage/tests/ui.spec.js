@@ -640,6 +640,14 @@ test.describe('Téléphone, onglets', () => {
     await p.locator('#sheet-tabs [data-tab="sizes-section"]').click();
     await expect(p.locator('body')).toHaveClass(/sheet-tall/);
     await expect(p.locator('#scene-box h3')).toHaveText('Mise en scène');
+    // « Mettre en scène » (sous l'œuvre) : l'onglet Tailles, en haut, le choix du cadre en premier
+    await p.locator('#sheet-tabs [data-tab="compose-section"]').click();
+    await p.evaluate(() => { document.querySelector('.panel').scrollTop = 400; });
+    await p.evaluate(() => document.getElementById('scene-open').click());
+    await expect(p.locator('#sheet-tabs [data-tab="sizes-section"]')).toHaveClass(/on/);
+    await p.waitForTimeout(600);
+    expect(await p.evaluate(() => document.querySelector('.panel').scrollTop)).toBe(0);
+    await p.locator('#sheet-tabs [data-tab="sizes-section"]').click();
     await expect(p.locator('#scene-canvas')).toBeVisible();
     await expect(p.locator('#scene-room [data-room="chambre"]')).toHaveClass(/on/);
     // l'onglet suffit : ni numéro ni titre de section
