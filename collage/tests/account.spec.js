@@ -1824,6 +1824,19 @@ test.describe('Comptes utilisateurs', () => {
     };
     const url1 = await share();
     expect(url1).toMatch(/\?partage=[A-Za-z0-9_-]{16,64}$/);
+    // « Envoyer le lien… » (le partage du téléphone) : annulé, la fenêtre reste ; envoyé, elle se ferme
+    await page.evaluate(() => { window.__shareOk = false; navigator.share = () => (window.__shareOk ? Promise.resolve() : Promise.reject(new DOMException('annulé', 'AbortError'))); });
+    await page.evaluate(() => AtelierGribouille.renderSaved());
+    await page.locator('#share-modal [data-close]').click();
+    expect(await share()).toBe(url1);
+    await expect(page.locator('#share-send')).toBeVisible();
+    await page.locator('#share-send').click();
+    await page.waitForTimeout(300);
+    await expect(page.locator('#share-modal')).toBeVisible();
+    await page.evaluate(() => { window.__shareOk = true; });
+    await page.locator('#share-send').click();
+    await expect(page.locator('#share-modal')).toBeHidden();
+    expect(await share()).toBe(url1);
     await expect(page.locator('#share-modal .share-expires')).toContainText('pour autant de personnes que vous voulez');
     const tokenOf = (u) => new URL(u).searchParams.get('partage');
     expect(await page.evaluate((id) => window.__fake.db.rows.find((r) => r.id === id).meta.share.token, workId)).toBe(tokenOf(url1));

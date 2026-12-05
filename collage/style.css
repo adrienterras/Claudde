@@ -1620,6 +1620,8 @@ kbd { display: inline-block; min-width: 1.4em; padding: 1px 6px; border: 1px sol
 
 /* Partager une œuvre (le lien) et recevoir une œuvre partagée */
 .share-card { gap: 12px; }
+/* (le titre, avec le nom de l'œuvre, ne passe pas sous la croix) */
+.share-card .acc-title { padding-inline: 36px; overflow-wrap: anywhere; }
 .share-status { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
 .share-status.err { background: #f6e3dc; color: #8a3a26; }
 .share-status[hidden], .share-link[hidden] { display: none; }
