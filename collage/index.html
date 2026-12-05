@@ -502,6 +502,17 @@
     <canvas id="canvas"></canvas>
     <!-- « Nouvelles propositions » : téléphone, à portée de pouce dans l'angle bas droit de l'œuvre ; ordinateur, en bas à gauche -->
     <button type="button" id="stage-generate" class="stage-fab" title="Nouvelles propositions" aria-label="Nouvelles propositions" hidden><svg class="ico"><use href="#i-wand"/></svg></button>
+    <!-- téléphone, tiroir baissé : les styles de l'œuvre en pile de cartes, dans l'angle bas gauche de l'œuvre ;
+         la toucher ouvre le choix du style. Sa croix la range dans une languette au bord de l'œuvre (mémorisé) -->
+    <div id="style-stack" class="style-stack" hidden>
+      <button type="button" id="style-stack-open" class="style-stack-open" aria-haspopup="dialog" aria-controls="style-pick" aria-label="Choisir un style"><span id="style-stack-cards" class="style-stack-cards"></span><span id="style-stack-count" class="style-stack-count"></span></button>
+      <button type="button" id="style-stack-hide" class="style-stack-hide" title="Cacher les styles" aria-label="Cacher les styles">×</button>
+    </div>
+    <button type="button" id="style-stack-show" class="style-stack-show" title="Afficher les styles" aria-label="Afficher les styles" hidden><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="3.5" width="10" height="14" rx="1.6" transform="rotate(10 14 10.5)"/><rect x="5" y="6.5" width="10" height="14" rx="1.6"/></svg></button>
+    <div id="style-pick" class="style-pick" role="dialog" aria-modal="true" aria-labelledby="style-pick-title" hidden>
+      <p class="style-pick-head"><b id="style-pick-title">Choisir un style</b><button type="button" class="style-pick-close" data-close aria-label="Fermer">×</button></p>
+      <div id="style-pick-grid" class="style-pick-grid"></div>
+    </div>
     <div class="zoom" id="zoom-bar" role="group" aria-label="Zoom sur l’œuvre" hidden>
       <button id="ground-open" class="ground-open" title="Couleur du fond" aria-label="Couleur du fond" aria-expanded="false" aria-controls="ground-pop"><span class="ground-dot"></span></button>
       <button id="zoom-out" title="Dézoomer" aria-label="Dézoomer">−</button>

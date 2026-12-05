@@ -3363,6 +3363,7 @@
     $('toolbar').hidden = !state.comp;
     $('zoom-bar').hidden = !state.comp; // sans œuvre : ni barre d'outils ni zoom, l'accueil vide est centré
     if ($('stage-generate')) $('stage-generate').hidden = !state.comp; // (le bouton rond « Nouvelles propositions »)
+    showStyleStack(); // (la pile des styles, sur l'œuvre, au téléphone)
     if ($('gen-hint')) $('gen-hint').hidden = !state.comp || genHintSeen; // (sa note écrite à la main, jusqu'au premier clic de cette visite)
     placeGenHint();
     const partial = $('partial-note');
@@ -3433,6 +3434,7 @@
   function renderProposals() {
     const box = $('proposals');
     box.innerHTML = '';
+    const thumbs = [];
     (state.proposals || []).forEach((pr, i) => {
       const b = document.createElement('button');
       b.className = `proposal${i === state.active ? ' on' : ''}`;
@@ -3446,8 +3448,84 @@
       wrap.className = 'proposal-wrap';
       wrap.append(b);
       box.appendChild(wrap);
+      thumbs.push({ src: b.querySelector('img').src, name: pr.style.name });
     });
+    renderStyleStack(thumbs);
   }
+
+  /*
+   * Téléphone, tiroir baissé : les styles de l'œuvre en pile de cartes, dans l'angle bas gauche de l'œuvre
+   * (le style affiché sur le dessus) ; la toucher ouvre « Choisir un style », par-dessus l'œuvre. Sa croix la
+   * range dans une languette au bord gauche, qui la ramène ; ce choix est mémorisé. L'onglet Propositions reste.
+   */
+  function stackHidden() { try { return localStorage.getItem('atelier.pile-styles') === '0'; } catch (e) { return false; } }
+  function renderStyleStack(thumbs) {
+    const props = state.proposals || [];
+    const on = Math.max(0, Math.min(props.length - 1, state.active || 0));
+    if (thumbs && thumbs.length) {
+      const top = [thumbs[(on + 2) % thumbs.length], thumbs[(on + 1) % thumbs.length], thumbs[on]];
+      $('style-stack-cards').innerHTML = top.map((t) => `<img src="${t.src}" alt="">`).join('');
+      $('style-stack-count').textContent = tr`${thumbs.length} styles`;
+      const grid = $('style-pick-grid');
+      grid.innerHTML = '';
+      thumbs.forEach((t, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `style-pick-item${i === on ? ' on' : ''}`;
+        b.setAttribute('aria-pressed', i === on ? 'true' : 'false');
+        b.innerHTML = `<img src="${t.src}" alt=""><small>${t.name}</small>`;
+        b.onclick = () => { setStylePick(false); if (i !== state.active) selectProposal(i); };
+        grid.appendChild(b);
+      });
+    }
+    showStyleStack();
+  }
+  function showStyleStack() {
+    const can = !!state.comp && (state.proposals || []).length > 1;
+    $('style-stack').hidden = !can || stackHidden();
+    $('style-stack-show').hidden = !can || !stackHidden();
+    if (!can) setStylePick(false);
+    placeStyleStack();
+  }
+  function setStylePick(open) {
+    const pick = $('style-pick');
+    if (pick.hidden === !open) return;
+    pick.hidden = !open;
+    placeStyleStack();
+    if (open) { const f = pick.querySelector('.style-pick-item.on') || pick.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
+  }
+  // la pile au coin bas gauche de l'œuvre (la partie visible, sous le zoom), au-dessus de « Commander » et du
+  // curseur ; la languette au bord gauche, à la même hauteur ; le choix, posé sur le bas de l'œuvre
+  function placeStyleStack(lim) {
+    const comp = state.comp;
+    if (!mobileQuery.matches || !comp || !canvas.offsetParent) return;
+    const v = view, top = canvas.offsetTop, left = canvas.offsetLeft;
+    if (lim === undefined) lim = artLimit(v.dpr);
+    let bottom = Math.min(top + canvas.clientHeight - 8, top + (v.oy + comp.H * v.s) / v.dpr - 8);
+    if (lim != null) bottom = Math.min(bottom, top + lim / v.dpr - 4);
+    const x = Math.max(left + 8, left + v.ox / v.dpr + 8);
+    const st = $('style-stack'), show = $('style-stack-show'), pick = $('style-pick');
+    st.style.left = `${Math.round(x)}px`;
+    st.style.top = `${Math.round(bottom - 92)}px`;
+    show.style.top = `${Math.round(bottom - 46 - 12)}px`;
+    if (!pick.hidden) {
+      const stage = canvas.offsetParent;
+      pick.style.bottom = `${Math.round(Math.max(8, stage.clientHeight - bottom - 18))}px`;
+    }
+  }
+  $('style-stack-open').onclick = () => setStylePick($('style-pick').hidden);
+  $('style-stack-hide').onclick = () => {
+    try { localStorage.setItem('atelier.pile-styles', '0'); } catch (e) { /* ignoré */ }
+    setStylePick(false);
+    showStyleStack();
+  };
+  $('style-stack-show').onclick = () => {
+    try { localStorage.removeItem('atelier.pile-styles'); } catch (e) { /* ignoré */ }
+    showStyleStack();
+  };
+  $('style-pick').querySelector('[data-close]').onclick = () => setStylePick(false);
+  document.addEventListener('pointerdown', (e) => { const pick = $('style-pick'); if (!pick.hidden && !pick.contains(e.target) && !$('style-stack').contains(e.target)) setStylePick(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('style-pick').hidden) { e.stopImmediatePropagation(); setStylePick(false); } }); // (Échap ne quitte pas aussi le plein écran)
 
   /*
    * Scène : au moment où on la choisit, Claude regarde chaque élément découpé qu'il n'a pas encore vu
@@ -3766,6 +3844,7 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     view = { s, ox, oy, dpr, fitS };
     placeLabel(oy + comp.H * s, dpr);
     placeHint(oy + comp.H * s / 2, dpr);
+    placeStyleStack(lim);
     const shadows = false; // pas d'ombre portée : papier collé à plat
     $('zoom-val').textContent = `${Math.round(Z.z * 100)} %`;
 
