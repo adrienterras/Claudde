@@ -3454,9 +3454,9 @@
   }
 
   /*
-   * Téléphone, tiroir baissé : les styles de l'œuvre en pile de cartes, dans l'angle bas gauche de l'œuvre
+   * Téléphone, tiroir baissé : les styles de l'œuvre en pile de cartes, dans l'angle bas droit de l'œuvre
    * (le style affiché sur le dessus) ; la toucher ouvre « Choisir un style », par-dessus l'œuvre. Sa croix la
-   * range dans une languette au bord gauche, qui la ramène ; ce choix est mémorisé. L'onglet Propositions reste.
+   * range dans une languette au bord droit, qui la ramène ; ce choix est mémorisé. L'onglet Propositions reste.
    */
   function stackHidden() { try { return localStorage.getItem('atelier.pile-styles') === '0'; } catch (e) { return false; } }
   function renderStyleStack(thumbs) {
@@ -3494,8 +3494,8 @@
     placeStyleStack();
     if (open) { const f = pick.querySelector('.style-pick-item.on') || pick.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
   }
-  // la pile au coin bas gauche de l'œuvre, qu'elle déborde (la partie visible, sous le zoom), au-dessus de « Commander » et du
-  // curseur ; la languette au bord gauche, à la même hauteur ; le choix, posé sur le bas de l'œuvre
+  // la pile au coin bas droit de l'œuvre, qu'elle déborde (la partie visible, sous le zoom), au-dessus de « Commander » et du
+  // curseur ; la languette au bord droit, à la même hauteur ; le choix, posé sur le bas de l'œuvre
   function placeStyleStack(lim) {
     const comp = state.comp;
     if (!mobileQuery.matches || !comp || !canvas.offsetParent) return;
@@ -3503,8 +3503,8 @@
     if (lim === undefined) lim = artLimit(v.dpr);
     let bottom = Math.min(top + canvas.clientHeight - 8, top + (v.oy + comp.H * v.s) / v.dpr - 8);
     if (lim != null) bottom = Math.min(bottom, top + lim / v.dpr - 4);
-    // (elle dépasse de l'œuvre sur la gauche, pour qu'on la voie bien : à moitié dehors, à 4 px du bord au plus)
-    const x = Math.max(left + 4, left + v.ox / v.dpr - 40);
+    // (elle dépasse de l'œuvre sur la droite, pour qu'on la voie bien : à moitié dehors, à 4 px du bord au plus)
+    const x = Math.min(left + canvas.clientWidth - 4, left + (v.ox + comp.W * v.s) / v.dpr + 40) - 86;
     const st = $('style-stack'), show = $('style-stack-show'), pick = $('style-pick');
     st.style.left = `${Math.round(x)}px`;
     st.style.top = `${Math.round(bottom - 92)}px`;

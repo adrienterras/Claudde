@@ -263,11 +263,11 @@ test.describe('Interface', () => {
     const n = await page.evaluate(() => AtelierGribouille.state.proposals.length);
     await expect(page.locator('#style-stack-count')).toHaveText(`${n} styles`);
     await expect(page.locator('#style-stack-cards img')).toHaveCount(3);
-    // dans l'angle bas gauche de l'œuvre, qu'elle déborde à gauche, sans couvrir le curseur ni le bouton rond
+    // dans l'angle bas droit de l'œuvre, qu'elle déborde à droite, sans couvrir le curseur ni le bouton rond
     const art = await page.evaluate(() => { const v = AtelierGribouille.view, c = document.getElementById('canvas').getBoundingClientRect(), comp = AtelierGribouille.state.comp; return { x: c.left + v.ox / v.dpr, y: c.top + v.oy / v.dpr, w: comp.W * v.s / v.dpr, h: comp.H * v.s / v.dpr }; });
     const sb = await stack.boundingBox();
-    expect(Math.abs(sb.x - Math.max(4, art.x - 40))).toBeLessThan(3); // (elle dépasse de l'œuvre à gauche)
-    expect(sb.x).toBeLessThan(art.x);
+    expect(Math.abs(sb.x + sb.width - Math.min(390 - 4, art.x + art.w + 40))).toBeLessThan(3); // (elle dépasse de l'œuvre à droite)
+    expect(sb.x + sb.width).toBeGreaterThan(art.x + art.w);
     expect(Math.abs(sb.y + sb.height - (art.y + art.h - 8))).toBeLessThan(6);
     const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     for (const q of ['#density-bar', '#stage-generate']) { const o = await page.locator(q).boundingBox(); if (o) expect(overlap(sb, o), q).toBe(false); }
@@ -304,12 +304,12 @@ test.describe('Interface', () => {
     await expect(pick).toBeVisible();
     await page.locator('#toolbar').tap({ position: { x: 5, y: 5 }, force: true });
     await expect(pick).toBeHidden();
-    // la croix range la pile dans une languette au bord gauche, qui la ramène ; le choix est mémorisé
+    // la croix range la pile dans une languette au bord droit, qui la ramène ; le choix est mémorisé
     await page.locator('#style-stack-hide').tap();
     await expect(stack).toBeHidden();
     await expect(show).toBeVisible();
     const lb = await show.boundingBox();
-    expect(lb.x).toBeLessThan(2);
+    expect(lb.x + lb.width).toBeGreaterThan(388); // (au bord droit)
     await page.reload();
     await page.waitForFunction(() => window.AtelierGribouille && AtelierGribouille.state.comp && AtelierGribouille.state.proposals, null, { timeout: 60000 });
     await page.evaluate(() => { if (!document.body.classList.contains('stage-full')) document.getElementById('zoom-full').click(); });
