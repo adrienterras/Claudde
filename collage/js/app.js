@@ -3494,7 +3494,7 @@
     placeStyleStack();
     if (open) { const f = pick.querySelector('.style-pick-item.on') || pick.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
   }
-  // la pile au coin bas gauche de l'œuvre (la partie visible, sous le zoom), au-dessus de « Commander » et du
+  // la pile au coin bas gauche de l'œuvre, qu'elle déborde (la partie visible, sous le zoom), au-dessus de « Commander » et du
   // curseur ; la languette au bord gauche, à la même hauteur ; le choix, posé sur le bas de l'œuvre
   function placeStyleStack(lim) {
     const comp = state.comp;
@@ -3503,7 +3503,8 @@
     if (lim === undefined) lim = artLimit(v.dpr);
     let bottom = Math.min(top + canvas.clientHeight - 8, top + (v.oy + comp.H * v.s) / v.dpr - 8);
     if (lim != null) bottom = Math.min(bottom, top + lim / v.dpr - 4);
-    const x = Math.max(left + 8, left + v.ox / v.dpr + 8);
+    // (elle dépasse de l'œuvre sur la gauche, pour qu'on la voie bien : à moitié dehors, à 4 px du bord au plus)
+    const x = Math.max(left + 4, left + v.ox / v.dpr - 40);
     const st = $('style-stack'), show = $('style-stack-show'), pick = $('style-pick');
     st.style.left = `${Math.round(x)}px`;
     st.style.top = `${Math.round(bottom - 92)}px`;
