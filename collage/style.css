@@ -813,11 +813,11 @@ input[type=number] { padding: 8px 10px; border-radius: var(--r-sm); border: 1px 
   body.stage-full .style-stack[hidden], body.stage-full .style-stack-show[hidden] { display: none; }
   .style-stack-open { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .style-stack-open:active { transform: scale(.96); }
-  .style-stack-cards img { position: absolute; bottom: 14px; width: 44px; height: 58px; object-fit: cover; border-radius: 6px; border: 2px solid var(--craie); box-shadow: 0 4px 12px rgba(28, 27, 21, .28); transform-origin: 50% 100%; }
+  .style-stack-cards img { position: absolute; bottom: 14px; width: 44px; height: 58px; object-fit: cover; border-radius: 6px; border: 2px solid var(--craie); box-shadow: 0 10px 22px -4px rgba(0, 0, 0, .5), 0 2px 5px rgba(0, 0, 0, .3); transform-origin: 50% 100%; }
   .style-stack-cards img:nth-child(1) { left: 10px; transform: rotate(-14deg); }
   .style-stack-cards img:nth-child(2) { left: 30px; transform: rotate(8deg); }
   .style-stack-cards img:nth-child(3) { left: 21px; }
-  .style-stack-count { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: 0 3px 10px rgba(28, 27, 21, .25); }
+  .style-stack-count { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: 0 6px 16px -2px rgba(0, 0, 0, .5); }
   .style-stack-hide { position: absolute; left: 56px; top: 4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 16px; line-height: 1; background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px rgba(28, 27, 21, .25); cursor: pointer; }
   /* (une zone à toucher plus grande que la croix) */
   .style-stack-hide::before { content: ""; position: absolute; inset: -8px; }
