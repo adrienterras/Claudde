@@ -1727,13 +1727,15 @@
     saveStatus(tr`« ${nd.name} » remplace « ${d.name} », à la même place sur l’œuvre.`);
   }
   let replaceTarget = null;
+  let openReplacePick = null; // (écran tactile : la fenêtre aux trois choix, en mode « remplacer » ; voir plus bas)
   function askReplace(d) {
     replaceTarget = d;
+    if (openReplacePick && navigator.maxTouchPoints > 0) { openReplacePick(); return; }
     const input = $('replace-file');
     input.value = '';
     input.click();
   }
-  $('replace-file').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f && replaceTarget) replaceDrawing(replaceTarget, f); replaceTarget = null; };
+  ['replace-file', 'replace-photos', 'replace-docs'].forEach((id) => { $(id).onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f && replaceTarget) replaceDrawing(replaceTarget, f); replaceTarget = null; }; });
   // bandeau dans Propositions et rappel au moment d'exporter
   function renderQuality() {
     const list = state.drawings.filter((d) => roleOf(d) !== 'off').map((d) => ({ d, q: qualityOf(d) })).filter((x) => x.q.level !== 'ok');
@@ -6438,6 +6440,41 @@ Réfléchis à la scène avant de répondre, puis réponds uniquement avec ce JS
     $('pick-photos').onclick = () => { closeModal(el); pickOpen($('file')); };
     $('pick-files').onclick = () => { closeModal(el); pickOpen($('file-docs')); };
     $('file-docs').addEventListener('change', (e) => { const files = Array.from(e.target.files); e.target.value = ''; importUserFiles(files); });
+  })();
+  // « Importer une meilleure version » (fiche d'un dessin), sur écran tactile : la même fenêtre que
+  // « Ajouter des dessins », en mode « remplacer » — Prendre une photo (l'appareil photo de l'atelier),
+  // Photothèque, Fichiers ; le fichier choisi remplace le dessin, à la même place sur l'œuvre
+  (() => {
+    const el = $('import-pick');
+    if (!el) return;
+    const title = $('import-pick-title'), note = el.querySelector('.resume-note');
+    let saved = null;
+    const setReplace = (on) => {
+      if (on && !saved) saved = { title: title.textContent, note: note.textContent };
+      if (!on && saved) { title.textContent = saved.title; note.textContent = saved.note; saved = null; }
+      if (on) { title.textContent = tr('Remplacer le dessin'); note.textContent = tr('Le nouveau fichier remplace ce dessin, à la même place sur l’œuvre.'); }
+      el.dataset.mode = on ? 'replace' : '';
+    };
+    // (fermée, la fenêtre redevient celle d'« Ajouter des dessins »)
+    new MutationObserver(() => { if (el.hidden && el.dataset.mode === 'replace') setReplace(false); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    openReplacePick = () => { setReplace(true); openModal(el); };
+    // (avant les boutons eux-mêmes : en mode « remplacer », leur action d'ajout ne part pas)
+    el.addEventListener('click', (e) => {
+      if (el.dataset.mode !== 'replace') return;
+      const b = e.target.closest('#pick-photos, #pick-camera, #pick-files');
+      if (!b) return;
+      e.stopPropagation(); e.preventDefault();
+      const d = replaceTarget;
+      closeModal(el);
+      if (!d) return;
+      if (b.id === 'pick-camera') {
+        Camera.open({ onDone: (files) => { if (files.length) replaceDrawing(d, files[0]); }, onError: (msg) => notice(msg) });
+        return;
+      }
+      const input = $(b.id === 'pick-files' ? 'replace-docs' : 'replace-photos');
+      input.value = '';
+      input.click();
+    }, true);
   })();
   /*
    * Les choix d'ajout selon l'appareil (dans la fenêtre « Ajouter des dessins » et dans l'étape Importer) :

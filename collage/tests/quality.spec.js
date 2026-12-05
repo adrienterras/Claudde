@@ -114,6 +114,36 @@ test.describe('Qualité pour l’impression', () => {
     await ctx.close();
   });
 
+  test('téléphone, « Importer une meilleure version » : la fenêtre aux trois choix, en mode « remplacer » ; la Photothèque remplace le dessin', async ({ browser }) => {
+    test.setTimeout(180000);
+    const { fixture } = require('./helpers');
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };" }));
+    await page.goto('index.html?mode=impression');
+    await page.waitForFunction(() => window.AtelierGribouille);
+    await page.setInputFiles('#file', ['noscale-small.jpg', 'scan-300dpi.jpg'].map(fixture));
+    await page.waitForFunction(() => AtelierGribouille.state.comp && document.getElementById('progress').hidden, null, { timeout: 120000 });
+    const i = await page.evaluate(() => AtelierGribouille.state.drawings.findIndex((d) => /noscale-small/.test(d.name)));
+    await page.evaluate((i) => { const d = AtelierGribouille.state.drawings[i]; d.sizeCm = 29.7; d.sizeMode = 'manual'; AtelierGribouille.state.current = null; }, i);
+    await page.evaluate(() => AtelierGribouille.regenerate());
+    await page.evaluate(() => document.getElementById('quality-alert-go').click());
+    await page.locator('#detail .quality [data-replace]').click();
+    const pick = page.locator('#import-pick');
+    await expect(pick).toBeVisible();
+    await expect(pick.locator('#import-pick-title')).toHaveText('Remplacer le dessin');
+    await expect(pick).toContainText('à la même place sur l’œuvre');
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), pick.locator('#pick-photos').click()]);
+    await expect(pick).toBeHidden();
+    await chooser.setFiles(fixture('noscale-large.jpg'));
+    await page.waitForFunction((i) => /noscale-large/.test(AtelierGribouille.state.drawings[i].name) && document.getElementById('progress').hidden, i, { timeout: 120000 });
+    expect(await page.evaluate(() => AtelierGribouille.state.drawings.length)).toBe(2); // (remplacé, pas ajouté)
+    // « Ajouter des dessins » rouvre la fenêtre ordinaire
+    await page.evaluate(() => document.getElementById('drawings-add').click());
+    await expect(pick.locator('#import-pick-title')).toHaveText('Ajouter des dessins');
+    await ctx.close();
+  });
+
   test('« Importer une meilleure version » : le nouveau fichier remplace le dessin, à la même place sur l’œuvre', async ({ app }) => {
     const { page } = app;
     const { fixture } = require('./helpers');
