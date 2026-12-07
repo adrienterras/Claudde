@@ -248,7 +248,7 @@ test.describe('Interface', () => {
       await ctx.close();
     }
   });
-  test('téléphone, tiroir baissé : les styles en pile de cartes sur l’œuvre ; « Choisir un style » ; la croix la range dans une languette (mémorisé) ; ni tiroir ouvert, ni ordinateur', async ({ browser }) => {
+  test('téléphone, tiroir baissé : les styles en pile de cartes sur l’œuvre ; « Choisir un style » ; la croix la range dans une languette (mémorisé) ; pas tiroir ouvert ; sur ordinateur aussi', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };" }));
@@ -320,14 +320,39 @@ test.describe('Interface', () => {
     await expect(show).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('atelier.pile-styles'))).toBeNull();
     await ctx.close();
-    // ordinateur : ni pile ni languette (les propositions sont dans la colonne)
+    // ordinateur : la même pile, plus grande, au coin bas droit de l'œuvre (la colonne garde ses propositions) ;
+    // « Choisir un style » s'ouvre juste au-dessus d'elle ; jamais sur la barre du zoom ni « Ajouter au panier »
     const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page2 = await ctx2.newPage();
     await page2.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };" }));
     await page2.goto('index.html?exemple');
-    await page2.waitForFunction(() => window.AtelierGribouille && AtelierGribouille.state.comp, null, { timeout: 60000 });
-    await expect(page2.locator('#style-stack')).toBeHidden();
+    await page2.waitForFunction(() => window.AtelierGribouille && AtelierGribouille.state.comp && AtelierGribouille.state.proposals, null, { timeout: 60000 });
+    const stack2 = page2.locator('#style-stack'), pick2 = page2.locator('#style-pick');
+    await expect(stack2).toBeVisible();
     await expect(page2.locator('#style-stack-show')).toBeHidden();
+    await expect(page2.locator('#proposals .proposal')).toHaveCount(n);
+    const art2 = await page2.evaluate(() => { const v = AtelierGribouille.view, c = document.getElementById('canvas').getBoundingClientRect(), comp = AtelierGribouille.state.comp; return { x: c.left + v.ox / v.dpr, y: c.top + v.oy / v.dpr, w: comp.W * v.s / v.dpr, h: comp.H * v.s / v.dpr }; });
+    const sb2 = await stack2.boundingBox();
+    expect(sb2.width).toBeGreaterThan(100); // (1,25 fois la pile du téléphone)
+    expect(sb2.x + sb2.width).toBeGreaterThan(art2.x + art2.w);
+    expect(Math.abs(sb2.y + sb2.height - (art2.y + art2.h - 8))).toBeLessThan(6);
+    for (const q of ['#zoom-bar', '#density-bar', '#stage-generate', '#label']) { const o = await page2.locator(q).boundingBox(); if (o) expect(overlap(sb2, o), q).toBe(false); }
+    await page2.locator('#style-stack-open').click();
+    await expect(pick2).toBeVisible();
+    const pb = await pick2.boundingBox();
+    expect(pb.y + pb.height).toBeLessThanOrEqual(sb2.y + 2); // au-dessus de la pile
+    expect(Math.abs(pb.x + pb.width - (sb2.x + sb2.width))).toBeLessThan(16); // alignée sur elle à droite
+    const act2 = await page2.evaluate(() => AtelierGribouille.state.active), other2 = (act2 + 2) % n;
+    await page2.locator('.style-pick-item').nth(other2).click();
+    await expect(pick2).toBeHidden();
+    expect(await page2.evaluate(() => AtelierGribouille.state.active)).toBe(other2);
+    await expect(page2.locator('#proposals .proposal').nth(other2)).toHaveClass(/\bon\b/);
+    // la croix la range ici aussi, dans la languette au bord droit
+    await page2.locator('#style-stack-hide').click();
+    await expect(stack2).toBeHidden();
+    await expect(page2.locator('#style-stack-show')).toBeVisible();
+    await page2.locator('#style-stack-show').click();
+    await expect(stack2).toBeVisible();
     await ctx2.close();
   });
   test('téléphone, tiroir baissé : un bouton rond « Nouvelles propositions » dans l’angle bas droit de l’œuvre ; absent tiroir ouvert ; sur ordinateur, en bas à gauche', async ({ browser }) => {

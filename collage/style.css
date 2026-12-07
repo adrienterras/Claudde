@@ -808,32 +808,44 @@ input[type=number] { padding: 8px 10px; border-radius: var(--r-sm); border: 1px 
 /* téléphone, tiroir baissé : les styles en pile de cartes, dans l'angle bas droit de l'œuvre (placés par
    placeStyleStack) ; la croix la range dans une languette au bord droit ; le choix s'ouvre par-dessus l'œuvre */
 .style-stack, .style-stack-show, .style-pick { display: none; }
+.style-stack-open { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.style-stack-open:active { transform: scale(.96); }
+.style-stack-cards img { position: absolute; bottom: 14px; width: 44px; height: 58px; object-fit: cover; border-radius: 6px; border: 2px solid var(--craie); box-shadow: 0 10px 22px -4px rgba(0, 0, 0, .5), 0 2px 5px rgba(0, 0, 0, .3); transform-origin: 50% 100%; }
+.style-stack-cards img:nth-child(1) { left: 10px; transform: rotate(-14deg); }
+.style-stack-cards img:nth-child(2) { left: 30px; transform: rotate(8deg); }
+.style-stack-cards img:nth-child(3) { left: 21px; }
+.style-stack-count { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: 0 6px 16px -2px rgba(0, 0, 0, .5); }
+.style-stack-hide { position: absolute; left: 56px; top: 4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 16px; line-height: 1; background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px rgba(28, 27, 21, .25); cursor: pointer; }
+/* (une zone à toucher plus grande que la croix) */
+.style-stack-hide::before { content: ""; position: absolute; inset: -8px; }
+.style-stack-show .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.style-pick-head { margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+.style-pick-head b { font-family: var(--f-display); font-weight: 400; font-size: 19px; }
+.style-pick-close { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 20px; line-height: 1; background: var(--surface); color: var(--ink); cursor: pointer; }
+.style-pick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
+.style-pick-item { display: grid; gap: 4px; justify-items: center; align-content: start; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
+.style-pick-item img { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 7px; border: 2px solid transparent; }
+.style-pick-item small { font-size: 10px; line-height: 1.15; text-align: center; }
+.style-pick-item.on img { border-color: var(--accent); box-shadow: 0 0 0 2px var(--craie); }
+.style-pick-item.on small { color: var(--ink); font-weight: 600; }
 @media (max-width: 860px) {
   body.stage-full .style-stack { display: block; position: absolute; z-index: 4; width: 86px; height: 92px; }
   body.stage-full .style-stack[hidden], body.stage-full .style-stack-show[hidden] { display: none; }
-  .style-stack-open { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .style-stack-open:active { transform: scale(.96); }
-  .style-stack-cards img { position: absolute; bottom: 14px; width: 44px; height: 58px; object-fit: cover; border-radius: 6px; border: 2px solid var(--craie); box-shadow: 0 10px 22px -4px rgba(0, 0, 0, .5), 0 2px 5px rgba(0, 0, 0, .3); transform-origin: 50% 100%; }
-  .style-stack-cards img:nth-child(1) { left: 10px; transform: rotate(-14deg); }
-  .style-stack-cards img:nth-child(2) { left: 30px; transform: rotate(8deg); }
-  .style-stack-cards img:nth-child(3) { left: 21px; }
-  .style-stack-count { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: 0 6px 16px -2px rgba(0, 0, 0, .5); }
-  .style-stack-hide { position: absolute; left: 56px; top: 4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 16px; line-height: 1; background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px rgba(28, 27, 21, .25); cursor: pointer; }
-  /* (une zone à toucher plus grande que la croix) */
-  .style-stack-hide::before { content: ""; position: absolute; inset: -8px; }
   body.stage-full .style-stack-show { display: grid; place-items: center; position: absolute; z-index: 4; right: 0; width: 30px; height: 46px; padding: 0 0 0 2px; border: 0; border-radius: 12px 0 0 12px; background: var(--primary); color: var(--on-primary); box-shadow: 0 3px 10px rgba(28, 27, 21, .25); cursor: pointer; }
-  .style-stack-show .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   body.stage-full .style-pick { display: block; position: absolute; z-index: 7; left: 12px; right: 12px; max-height: calc(100% - 24px); overflow-y: auto; padding: 14px 12px 12px; border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(28, 27, 21, .18); }
   body.stage-full .style-pick[hidden] { display: none; }
-  .style-pick-head { margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
-  .style-pick-head b { font-family: var(--f-display); font-weight: 400; font-size: 19px; }
-  .style-pick-close { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 20px; line-height: 1; background: var(--surface); color: var(--ink); cursor: pointer; }
-  .style-pick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
-  .style-pick-item { display: grid; gap: 4px; justify-items: center; align-content: start; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
-  .style-pick-item img { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 7px; border: 2px solid transparent; }
-  .style-pick-item small { font-size: 10px; line-height: 1.15; text-align: center; }
-  .style-pick-item.on img { border-color: var(--accent); box-shadow: 0 0 0 2px var(--craie); }
-  .style-pick-item.on small { color: var(--ink); font-weight: 600; }
+}
+/* ordinateur et iPad : la même pile, un peu plus grande, au coin bas droit de l'œuvre ; le choix s'ouvre juste au-dessus */
+@media (min-width: 861px) {
+  .style-stack { display: block; position: absolute; z-index: 4; width: 86px; height: 92px; transform: scale(1.25); transform-origin: 100% 100%; }
+  .style-stack-show { display: grid; place-items: center; position: absolute; z-index: 4; right: 0; width: 30px; height: 46px; padding: 0 0 0 2px; border: 0; border-radius: 12px 0 0 12px; background: var(--primary); color: var(--on-primary); box-shadow: 0 3px 10px rgba(28, 27, 21, .25); cursor: pointer; }
+  .style-pick { display: block; position: absolute; z-index: 7; width: min(460px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; padding: 14px 12px 12px; border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(28, 27, 21, .18); }
+  .style-stack[hidden], .style-stack-show[hidden], .style-pick[hidden] { display: none; }
+  .style-stack-open:hover .style-stack-cards img:nth-child(3) { transform: translateY(-4px); }
+  .style-pick-head b { font-size: 21px; }
+  .style-pick-item small { font-size: 12px; }
+  .style-pick-item:hover img { border-color: var(--line); }
+  .style-pick-item.on:hover img { border-color: var(--accent); }
 }
 /* ordinateur et iPad : le même bouton rond, en bas à gauche de la zone d'édition, au-dessus du curseur
    « Nombre de dessins » (le zoom est à droite) ; une note écrite à la main, dans le fond, le montre */

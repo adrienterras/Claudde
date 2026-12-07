@@ -3454,9 +3454,9 @@
   }
 
   /*
-   * Téléphone, tiroir baissé : les styles de l'œuvre en pile de cartes, dans l'angle bas droit de l'œuvre
+   * Téléphone (tiroir baissé) et ordinateur : les styles de l'œuvre en pile de cartes, dans l'angle bas droit de l'œuvre
    * (le style affiché sur le dessus) ; la toucher ouvre « Choisir un style », par-dessus l'œuvre. Sa croix la
-   * range dans une languette au bord droit, qui la ramène ; ce choix est mémorisé. L'onglet Propositions reste.
+   * range dans une languette au bord droit, qui la ramène ; ce choix est mémorisé. L'onglet (la section) Propositions reste.
    */
   function stackHidden() { try { return localStorage.getItem('atelier.pile-styles') === '0'; } catch (e) { return false; } }
   function renderStyleStack(thumbs) {
@@ -3495,23 +3495,36 @@
     if (open) { const f = pick.querySelector('.style-pick-item.on') || pick.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
   }
   // la pile au coin bas droit de l'œuvre, qu'elle déborde (la partie visible, sous le zoom), au-dessus de « Commander » et du
-  // curseur ; la languette au bord droit, à la même hauteur ; le choix, posé sur le bas de l'œuvre
+  // curseur ; la languette au bord droit, à la même hauteur ; le choix, posé sur le bas de l'œuvre (téléphone) ou juste
+  // au-dessus de la pile (ordinateur, où elle est un peu plus grande : 1,25 fois, ancrée en bas à droite)
   function placeStyleStack(lim) {
     const comp = state.comp;
-    if (!mobileQuery.matches || !comp || !canvas.offsetParent) return;
-    const v = view, top = canvas.offsetTop, left = canvas.offsetLeft;
+    if (!comp || !canvas.offsetParent) return;
+    const mobile = mobileQuery.matches, k = mobile ? 1 : 1.25;
+    const v = view, top = canvas.offsetTop, left = canvas.offsetLeft, stage = canvas.offsetParent;
     if (lim === undefined) lim = artLimit(v.dpr);
     let bottom = Math.min(top + canvas.clientHeight - 8, top + (v.oy + comp.H * v.s) / v.dpr - 8);
     if (lim != null) bottom = Math.min(bottom, top + lim / v.dpr - 4);
     // (elle dépasse de l'œuvre sur la droite, pour qu'on la voie bien : à moitié dehors, à 4 px du bord au plus)
-    const x = Math.min(left + canvas.clientWidth - 4, left + (v.ox + comp.W * v.s) / v.dpr + 40) - 86;
+    const right = Math.min(left + canvas.clientWidth - 4, left + (v.ox + comp.W * v.s) / v.dpr + 40), x = right - 86;
+    // ordinateur : jamais sur la barre du zoom, le curseur, « Ajouter au panier » ni le cartel (œuvre agrandie)
+    if (!mobile) {
+      const sr = stage.getBoundingClientRect();
+      for (const el of [$('zoom-bar'), $('density-bar'), document.querySelector('.order-cta-desk'), $('label')]) {
+        if (!el || el.hidden || !el.offsetParent) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width && r.left - sr.left < right && r.right - sr.left > right - 86 * k && r.top - sr.top < bottom) bottom = Math.min(bottom, r.top - sr.top - 8);
+      }
+    }
     const st = $('style-stack'), show = $('style-stack-show'), pick = $('style-pick');
     st.style.left = `${Math.round(x)}px`;
     st.style.top = `${Math.round(bottom - 92)}px`;
     show.style.top = `${Math.round(bottom - 46 - 12)}px`;
     if (!pick.hidden) {
-      const stage = canvas.offsetParent;
-      pick.style.bottom = `${Math.round(Math.max(8, stage.clientHeight - bottom - 18))}px`;
+      if (mobile) { pick.style.left = ''; pick.style.bottom = `${Math.round(Math.max(8, stage.clientHeight - bottom - 18))}px`; return; }
+      const w = pick.offsetWidth || 460;
+      pick.style.left = `${Math.round(Math.max(12, Math.min(stage.clientWidth - w - 12, right - w)))}px`;
+      pick.style.bottom = `${Math.round(Math.max(8, stage.clientHeight - bottom + 92 * k + 12))}px`;
     }
   }
   $('style-stack-open').onclick = () => setStylePick($('style-pick').hidden);
