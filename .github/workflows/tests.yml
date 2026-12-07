@@ -18,7 +18,7 @@ permissions:
 jobs:
   playwright:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60 # (la suite prend ~30 min ; l’installation du navigateur, parfois 9)
     defaults:
       run:
         working-directory: collage
