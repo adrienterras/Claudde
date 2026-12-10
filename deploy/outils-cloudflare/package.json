@@ -1,11 +1,8 @@
 {
   "name": "atelier-gribouille-outils-cloudflare",
   "private": true,
-  "description": "Outil de publication du site sur Cloudflare Pages (wrangler), à une version exacte, dépendances verrouillées par package-lock.json : la publication l'installe avec npm ci. undici est forcé à une version corrigée (7.30.1 : failles de undici ≤ 7.30.0, dont wrangler 4.152.0 dépend).",
+  "description": "Outil de publication du site sur Cloudflare Pages (wrangler), à une version exacte, dépendances verrouillées par package-lock.json : la publication l'installe avec npm ci. 4.173.1 : corrige les failles de wrangler, miniflare et ws (≤ 4.170.0) ; il apporte lui-même undici 8, qu'il n'est plus besoin de forcer.",
   "dependencies": {
-    "wrangler": "4.152.0"
-  },
-  "overrides": {
-    "undici": "7.30.1"
+    "wrangler": "4.173.1"
   }
 }

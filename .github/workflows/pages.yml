@@ -45,6 +45,10 @@ jobs:
         run: bash deploy/verifier-pointe.sh
       - name: Préparer le site
         run: bash deploy/preparer-site.sh "$GITHUB_SHA"
+      # (wrangler 4.173 demande Node 22.19 au moins : la dernière version 22, plutôt que celle du runner)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
       - name: Installer l'outil de publication (version et dépendances verrouillées)
         run: npm ci --prefix deploy/outils-cloudflare --no-audit --no-fund
       # Cloudflare Pages (projet « ateliergribouille », envoi direct) : publié ici, après les tests, et
