@@ -353,6 +353,16 @@ test.describe('Interface', () => {
     await expect(page2.locator('#style-stack-show')).toBeVisible();
     await page2.locator('#style-stack-show').click();
     await expect(stack2).toBeVisible();
+    // écran large mais bas (téléphone pliant en paysage) : « Choisir un style » ne sort pas par le haut, et la note
+    // écrite à la main, qui couvrirait l'œuvre, n'est pas montrée
+    await page2.setViewportSize({ width: 1000, height: 568 });
+    await page2.waitForTimeout(400);
+    await expect(page2.locator('#gen-hint')).toBeHidden();
+    await page2.locator('#style-stack-open').click();
+    await expect(pick2).toBeVisible();
+    const [pb2, st2] = [await pick2.boundingBox(), await page2.locator('main.stage').boundingBox()];
+    expect(pb2.y).toBeGreaterThanOrEqual(st2.y + 8);
+    expect(pb2.y + pb2.height).toBeLessThanOrEqual(st2.y + st2.height);
     await ctx2.close();
   });
   test('téléphone, tiroir baissé : un bouton rond « Nouvelles propositions » dans l’angle bas droit de l’œuvre ; absent tiroir ouvert ; sur ordinateur, en bas à gauche', async ({ browser }) => {

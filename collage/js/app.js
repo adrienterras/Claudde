@@ -3520,12 +3520,17 @@
     st.style.left = `${Math.round(x)}px`;
     st.style.top = `${Math.round(bottom - 92)}px`;
     show.style.top = `${Math.round(bottom - 46 - 12)}px`;
-    if (!pick.hidden) {
-      if (mobile) { pick.style.left = ''; pick.style.bottom = `${Math.round(Math.max(8, stage.clientHeight - bottom - 18))}px`; return; }
+    if (pick.hidden) return;
+    if (mobile) {
+      pick.style.left = '';
+      pick.style.bottom = `${Math.round(Math.max(8, stage.clientHeight - bottom - 18))}px`;
+    } else {
       const w = pick.offsetWidth || 460;
       pick.style.left = `${Math.round(Math.max(12, Math.min(stage.clientWidth - w - 12, right - w)))}px`;
       pick.style.bottom = `${Math.round(Math.max(8, stage.clientHeight - bottom + 92 * k + 12))}px`;
     }
+    // (écran bas, téléphone pliant en paysage : le choix ne sort jamais par le haut, quitte à couvrir la pile)
+    if (pick.offsetTop < 12) pick.style.bottom = `${Math.round(Math.max(8, stage.clientHeight - pick.offsetHeight - 12))}px`;
   }
   $('style-stack-open').onclick = () => setStylePick($('style-pick').hidden);
   $('style-stack-hide').onclick = () => {
