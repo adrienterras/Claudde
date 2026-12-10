@@ -264,8 +264,12 @@ test.describe('Interface', () => {
     await expect(page.locator('#style-stack-count')).toHaveText(`${n} styles`);
     await expect(page.locator('#style-stack-cards img')).toHaveCount(3);
     // dans l'angle bas droit de l'œuvre, qu'elle déborde à droite, sans couvrir le curseur ni le bouton rond
-    const art = await page.evaluate(() => { const v = AtelierGribouille.view, c = document.getElementById('canvas').getBoundingClientRect(), comp = AtelierGribouille.state.comp; return { x: c.left + v.ox / v.dpr, y: c.top + v.oy / v.dpr, w: comp.W * v.s / v.dpr, h: comp.H * v.s / v.dpr }; });
-    const sb = await stack.boundingBox();
+    // (l'œuvre et la pile lues ensemble, une fois la mise en page du plein écran posée)
+    const { art, sb } = await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const v = AtelierGribouille.view, c = document.getElementById('canvas').getBoundingClientRect(), comp = AtelierGribouille.state.comp;
+      const r = document.getElementById('style-stack').getBoundingClientRect();
+      res({ art: { x: c.left + v.ox / v.dpr, y: c.top + v.oy / v.dpr, w: comp.W * v.s / v.dpr, h: comp.H * v.s / v.dpr }, sb: { x: r.left, y: r.top, width: r.width, height: r.height } });
+    }))));
     expect(Math.abs(sb.x + sb.width - Math.min(390 - 4, art.x + art.w + 40))).toBeLessThan(3); // (elle dépasse de l'œuvre à droite)
     expect(sb.x + sb.width).toBeGreaterThan(art.x + art.w);
     expect(Math.abs(sb.y + sb.height - (art.y + art.h - 8))).toBeLessThan(6);
