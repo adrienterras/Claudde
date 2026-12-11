@@ -877,6 +877,8 @@ input[type=number] { padding: 8px 10px; border-radius: var(--r-sm); border: 1px 
 .gen-hint-arrow.m { display: none; }
 /* (écran large mais bas, téléphone pliant ou iPad en paysage : pas de place pour la note sans couvrir l'œuvre) */
 @media (min-width: 861px) and (max-height: 760px) { .gen-hint:not([hidden]) { display: none; } }
+/* (téléphone en paysage, iPhone pliant replié : la note ferait rapetisser l'œuvre d'un tiers) */
+@media (max-width: 860px) and (max-height: 500px) { body.stage-full .stage .gen-hint:not([hidden]) { display: none; } }
 /* téléphone, tiroir baissé (le bouton rond est là) : la note tout en bas, juste au-dessus du curseur
    « Nombre de dessins » (bottom posé par placeGenHint), à gauche du bouton rond ; sa flèche vers lui.
    L'œuvre garde sa taille */
@@ -951,6 +953,13 @@ body.stage-full .density-bar { display: none; }
 @media (min-width: 861px) and (max-width: 1100px) {
   .density-bar { gap: 8px; padding: 8px 12px; }
   .density-bar input[type=range] { width: 70px; }
+}
+/* zone d'édition étroite (iPhone pliant déplié en paysage, petite fenêtre) : « Fond seul » en icône seule et un
+   curseur plus court, pour que la barre du zoom ne chevauche jamais le curseur */
+@media (min-width: 861px) and (max-width: 980px) {
+  .zoom button.mode span { display: none; }
+  .zoom button.mode { width: 34px; padding: 0; justify-content: center; }
+  .density-bar input[type=range] { width: 56px; }
 }
 /* ordinateur : pas de bouton plein écran (l'œuvre a déjà toute la place à côté du carnet) ; il sert sur
    téléphone, où il baisse le tiroir */

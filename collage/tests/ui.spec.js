@@ -369,6 +369,33 @@ test.describe('Interface', () => {
     expect(pb2.y + pb2.height).toBeLessThanOrEqual(st2.y + st2.height);
     await ctx2.close();
   });
+  test('iPhone pliant : déplié en paysage, la barre du zoom ne chevauche pas le curseur ; replié en paysage, pas de note qui rapetisse l’œuvre', async ({ browser }) => {
+    const open = async (width, height) => {
+      const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+      const page = await ctx.newPage();
+      await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.ATELIER_CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };" }));
+      await page.goto('index.html?exemple');
+      await page.waitForFunction(() => window.AtelierGribouille && AtelierGribouille.state.comp, null, { timeout: 60000 });
+      await page.waitForTimeout(400);
+      return { ctx, page };
+    };
+    // déplié en paysage (890 × 530 points) et autres zones d'édition étroites : un écart entre les deux barres
+    for (const width of [862, 890, 980]) {
+      const { ctx, page } = await open(width, 530);
+      const [d, z] = [await page.locator('#density-bar').boundingBox(), await page.locator('#zoom-bar').boundingBox()];
+      expect(z.x - (d.x + d.width), String(width)).toBeGreaterThan(8);
+      await expect(page.locator('#bg-mode')).toBeVisible(); // (« Fond seul » reste là, en icône)
+      await ctx.close();
+    }
+    // replié en paysage (678 × 400 points), tiroir baissé : pas de note écrite à la main ; l'œuvre garde sa place
+    const { ctx, page } = await open(678, 400);
+    await page.evaluate(() => { if (!document.body.classList.contains('stage-full')) document.getElementById('zoom-full').click(); });
+    await page.waitForTimeout(500);
+    await expect(page.locator('#gen-hint')).toBeHidden();
+    const h = await page.evaluate(() => { const v = AtelierGribouille.view; return AtelierGribouille.state.comp.H * v.s / v.dpr; });
+    expect(h).toBeGreaterThan(170);
+    await ctx.close();
+  });
   test('téléphone, tiroir baissé : un bouton rond « Nouvelles propositions » dans l’angle bas droit de l’œuvre ; absent tiroir ouvert ; sur ordinateur, en bas à gauche', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
